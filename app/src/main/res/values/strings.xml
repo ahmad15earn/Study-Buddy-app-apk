@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">StudyBuddy</string>
+    <string name="a11y_desc">ফোকাস মোডে নির্বাচিত সোশ্যাল মিডিয়া অ্যাপ খোলা হলে StudyBuddy সেটি বন্ধ করে দেবে। এটি কোনো লেখা বা পাসওয়ার্ড পড়ে না।</string>
+</resources>
