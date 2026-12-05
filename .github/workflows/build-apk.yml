@@ -15,14 +15,20 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      # ubuntu-latest-এ Android SDK আগে থেকেই আছে, তাই আলাদা setup-android লাগে না।
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Build debug APK
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          set -o pipefail
+          ./gradlew assembleDebug --no-daemon --console=plain 2>&1 | tee build.log
+
+      - name: Show errors (only if build failed)
+        if: failure()
+        run: |
+          echo "=========== ERRORS ==========="
+          grep -nE "^e: |What went wrong|Execution failed|error:|AAPT|Could not|requires" -A4 build.log | head -100
 
       - uses: actions/upload-artifact@v4
         with:
