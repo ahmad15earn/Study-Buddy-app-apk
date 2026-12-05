@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,7 @@ import kotlinx.coroutines.launch
 
 private const val PAGES = 5
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Onboarding(vm: AppVm) {
     val ctx = LocalContext.current
