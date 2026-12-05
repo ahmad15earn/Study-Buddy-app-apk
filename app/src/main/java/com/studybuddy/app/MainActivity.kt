@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -46,18 +47,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     private lateinit var vm: AppVm
+    private lateinit var lvm: LearnVm
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         vm = AppVm(applicationContext)
+        lvm = LearnVm(applicationContext)
         setContent {
             StudyBuddyTheme {
-                App(vm)
+                App(vm, lvm)
             }
         }
     }
@@ -65,6 +69,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         vm.refresh()
+        lvm.reload()
     }
 
     override fun onPause() {
@@ -74,7 +79,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun App(vm: AppVm) {
+fun App(vm: AppVm, lvm: LearnVm) {
     var tab by rememberSaveable { mutableStateOf(0) }
 
     LaunchedEffect(Unit) {
@@ -82,7 +87,10 @@ fun App(vm: AppVm) {
         while (true) {
             vm.now = System.currentTimeMillis()
             n++
-            if (n % 3 == 0) vm.refreshStats()
+            if (n % 3 == 0) {
+                vm.refreshStats()
+                lvm.reload()
+            }
             delay(1000)
         }
     }
@@ -107,7 +115,8 @@ fun App(vm: AppVm) {
                     when (t) {
                         0 -> FocusScreen(vm)
                         1 -> ScheduleScreen(vm)
-                        else -> AlertScreen(vm)
+                        3 -> AlertScreen(vm)
+                        else -> LearnScreen(lvm)
                     }
                 }
             }
@@ -122,18 +131,17 @@ fun NavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier
         "ফোকাস" to Icons.Rounded.Timer,
         "রুটিন" to Icons.Rounded.CalendarMonth,
         "ব্লক" to Icons.Rounded.Block,
-        "অ্যালার্ট" to Icons.Rounded.NotificationsActive
+        "অ্যালার্ট" to Icons.Rounded.NotificationsActive,
+        "শেখা" to Icons.Rounded.School
     )
     Surface(
-        modifier = modifier
-            .navigationBarsPadding()
-            .padding(bottom = 12.dp),
+        modifier = modifier.navigationBarsPadding().padding(bottom = 12.dp),
         shape = RoundedCornerShape(34.dp),
         color = Color.White.copy(alpha = 0.95f),
         shadowElevation = 14.dp,
         border = BorderStroke(1.dp, Line)
     ) {
-        Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             items.forEachIndexed { i, item ->
                 val sel = i == selected
                 val bg by animateColorAsState(
@@ -147,15 +155,15 @@ fun NavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier
                 Column(
                     Modifier
                         .pressable { onSelect(i) }
-                        .clip(RoundedCornerShape(28.dp))
+                        .clip(RoundedCornerShape(26.dp))
                         .background(bg)
-                        .width(78.dp)
+                        .width(62.dp)
                         .padding(vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(item.second, contentDescription = item.first, tint = tint, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.height(2.dp))
-                    Text(item.first, style = T.label.copy(color = tint))
+                    Text(item.first, style = T.label.copy(color = tint, fontSize = 11.sp))
                 }
             }
         }

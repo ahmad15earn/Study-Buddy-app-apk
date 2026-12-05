@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,8 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-private const val PAGES = 5
+private const val PAGES = 6
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Onboarding(vm: AppVm) {
     val ctx = LocalContext.current
@@ -124,8 +126,17 @@ fun Onboarding(vm: AppVm) {
                             Spacer(Modifier.height(14.dp))
                             Text("সংবেদনশীলতা স্লাইডারে ঠিক করা যায়", style = T.sub, textAlign = TextAlign.Center)
                         }
+                        4 -> Page(
+                            R.drawable.mascot_smug, "৪. শেখা ও কোটা",
+                            "প্রশ্ন বানিয়ে বারবার অনুশীলন করো। সোশ্যাল অ্যাপের কোটা শেষ হলে একটা প্রশ্নের সঠিক উত্তর দিলে আবার সময় পাবে।"
+                        ) {
+                            SbCard {
+                                Text("শেখা ট্যাবে", style = T.title)
+                                Text("প্রশ্ন · অনুশীলন · ড্যাশবোর্ড। হোম স্ক্রিনে উইজেটও যোগ করা যায়।", style = T.sub)
+                            }
+                        }
                         else -> Page(
-                            R.drawable.mascot_stern, "৪. শেষ ধাপ: অনুমতি",
+                            R.drawable.mascot_stern, "৫. শেষ ধাপ: অনুমতি",
                             "অ্যাপ ব্লক আর মাসকট পপ-আপের জন্য নিচের অনুমতিগুলো দিয়ে এসো।"
                         ) {
                             SbCard {

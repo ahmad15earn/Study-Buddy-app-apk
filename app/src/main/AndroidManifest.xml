@@ -40,6 +40,12 @@
             android:excludeFromRecents="true"
             android:launchMode="singleTask" />
 
+        <activity
+            android:name=".ChallengeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask" />
+
         <service
             android:name=".FocusService"
             android:exported="false"
@@ -68,6 +74,22 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".StudyWidget"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.studybuddy.app.W_NEXT" />
+                <action android:name="com.studybuddy.app.W_PREV" />
+                <action android:name="com.studybuddy.app.W_REVEAL" />
+                <action android:name="com.studybuddy.app.W_AUTO" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/study_widget_info" />
         </receiver>
     </application>
 </manifest>

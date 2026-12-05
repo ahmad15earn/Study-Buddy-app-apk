@@ -1,0 +1,775 @@
+package com.studybuddy.app
+
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+// ───────────── শেয়ার্ড ছোট অংশ
+
+@Composable
+fun Pill(text: String, modifier: Modifier = Modifier, filled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        modifier
+            .pressable(onClick = onClick)
+            .clip(RoundedCornerShape(22.dp))
+            .background(if (filled) Orange else OrangeSoft)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, style = T.label.copy(fontSize = 13.sp, color = if (filled) Color.White else Orange))
+    }
+}
+
+@Composable
+fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(OrangeSoft)) {
+        Box(
+            Modifier
+                .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                .height(8.dp)
+                .clip(CircleShape)
+                .background(Orange)
+        )
+    }
+}
+
+@Composable
+fun ConfirmDialog(
+    title: String,
+    text: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = Color.White,
+        title = { Text(title, style = T.title) },
+        text = { Text(text, style = T.body.copy(color = Sub)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(confirmLabel, style = T.title.copy(color = Color(0xFFC62828), fontWeight = FontWeight.Bold))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("না", style = T.body.copy(color = Sub)) }
+        }
+    )
+}
+
+private fun statusOf(q: Question): String = when {
+    q.attempts == 0 -> "নতুন"
+    q.isMastered() -> "আয়ত্তে ✅"
+    q.isStruggling() -> "কঠিন ⚠️"
+    else -> "চলছে"
+}
+
+@Composable
+private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(OrangeSoft)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        options.forEachIndexed { i, label ->
+            Pill(label, modifier = Modifier.weight(1f), filled = i == selected) { onSelect(i) }
+        }
+    }
+}
+
+// ───────────── শেখা ট্যাব
+
+@Composable
+fun LearnScreen(lvm: LearnVm) {
+    var sub by remember { mutableStateOf(0) }
+    Header("শেখা", "প্রশ্ন বানাও, অনুশীলন করো, অগ্রগতি দেখো")
+    Segmented(listOf("প্রশ্ন", "অনুশীলন", "ড্যাশবোর্ড"), sub) { sub = it }
+    Spacer(Modifier.height(14.dp))
+    when (sub) {
+        0 -> QuestionsPart(lvm)
+        1 -> PracticePart(lvm)
+        else -> DashboardPart(lvm)
+    }
+}
+
+@Composable
+private fun QuestionsPart(lvm: LearnVm) {
+    val ctx = LocalContext.current
+    var filter by remember { mutableStateOf<String?>(null) }
+    var creating by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Question?>(null) }
+    var detail by remember { mutableStateOf<Question?>(null) }
+    var subjOpen by remember { mutableStateOf(false) }
+
+    Pill("＋ নতুন প্রশ্ন", modifier = Modifier.fillMaxWidth()) { creating = true }
+    Spacer(Modifier.height(8.dp))
+    Pill("বিষয় সম্পাদনা", modifier = Modifier.fillMaxWidth(), filled = false) { subjOpen = true }
+    Spacer(Modifier.height(12.dp))
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Pill("সব", filled = filter == null) { filter = null }
+        lvm.subjects.forEach { s -> Pill(s, filled = filter == s) { filter = s } }
+    }
+    Spacer(Modifier.height(14.dp))
+
+    val shown = lvm.questions.filter { filter == null || it.subject == filter }
+    if (shown.isEmpty()) {
+        SbCard {
+            Text(if (lvm.questions.isEmpty()) "এখনো কোনো প্রশ্ন নেই" else "এই বিষয়ে প্রশ্ন নেই", style = T.title)
+            Text("নতুন প্রশ্ন যোগ করো। উত্তর, সংকেত আর সূত্রও লিখতে পারবে।", style = T.sub)
+        }
+    }
+    shown.forEach { q ->
+        QuestionCard(q) { detail = q }
+        Spacer(Modifier.height(10.dp))
+    }
+
+    if (creating) {
+        QuestionEditor(
+            initial = null,
+            subjects = lvm.subjects,
+            onDismiss = { creating = false },
+            onSave = { s, qq, aa, hh ->
+                LearnStore.addQuestion(ctx, s, qq, aa, hh)
+                lvm.reload()
+                creating = false
+            },
+            onDelete = null
+        )
+    }
+    editing?.let { e ->
+        QuestionEditor(
+            initial = e,
+            subjects = lvm.subjects,
+            onDismiss = { editing = null },
+            onSave = { s, qq, aa, hh ->
+                LearnStore.updateQuestion(ctx, e.copy(subject = s, q = qq.trim(), a = aa.trim(), hint = hh.trim()))
+                lvm.reload()
+                editing = null
+            },
+            onDelete = {
+                LearnStore.deleteQuestion(ctx, e.id)
+                lvm.reload()
+                editing = null
+            }
+        )
+    }
+    detail?.let { d ->
+        QuestionDetail(
+            q = lvm.questions.firstOrNull { it.id == d.id } ?: d,
+            onEdit = {
+                editing = d
+                detail = null
+            },
+            onChanged = { lvm.reload() },
+            onDismiss = { detail = null }
+        )
+    }
+    if (subjOpen) {
+        SubjectManager(lvm = lvm, onDismiss = { subjOpen = false })
+    }
+}
+
+@Composable
+private fun QuestionCard(q: Question, onClick: () -> Unit) {
+    SbCard(Modifier.pressable(onClick = onClick)) {
+        Text(q.subject, style = T.label.copy(color = Orange))
+        Spacer(Modifier.height(6.dp))
+        Formula(q.q, T.title)
+        Spacer(Modifier.height(10.dp))
+        MasteryLine(q)
+    }
+}
+
+@Composable
+private fun MasteryLine(q: Question) {
+    Text(
+        if (q.attempts == 0) "এখনো চর্চা হয়নি"
+        else "আয়ত্ত ${q.mastery()}% · ঠিক ${q.correct} · ভুল ${q.wrong} · সংকেত ${q.hints}",
+        style = T.label.copy(color = Sub)
+    )
+    Spacer(Modifier.height(6.dp))
+    ProgressBar(q.mastery() / 100f)
+}
+
+@Composable
+private fun FieldBox(label: String, value: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Orange, focusedLabelColor = Orange, cursorColor = Orange
+        )
+    )
+}
+
+@Composable
+private fun QuestionEditor(
+    initial: Question?,
+    subjects: List<String>,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, String) -> Unit,
+    onDelete: (() -> Unit)?
+) {
+    var subject by remember { mutableStateOf(initial?.subject ?: subjects.firstOrNull() ?: "") }
+    var q by remember { mutableStateOf(initial?.q ?: "") }
+    var a by remember { mutableStateOf(initial?.a ?: "") }
+    var hint by remember { mutableStateOf(initial?.hint ?: "") }
+    var confirmDel by remember { mutableStateOf(false) }
+    val canSave = subject.isNotBlank() && q.isNotBlank() && a.isNotBlank()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(30.dp),
+        containerColor = Color.White,
+        title = { Text(if (initial == null) "নতুন প্রশ্ন" else "প্রশ্ন সম্পাদনা", style = T.title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (subjects.isEmpty()) {
+                    Text("আগে 'বিষয় সম্পাদনা' থেকে একটা বিষয় যোগ করো।", style = T.sub)
+                }
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    subjects.forEach { s -> Pill(s, filled = subject == s) { subject = s } }
+                }
+                FieldBox("প্রশ্ন", q) { q = it }
+                if (q.isNotBlank() && Latex.isFormula(q)) {
+                    Text("প্রশ্নের পূর্বরূপ", style = T.label.copy(color = Sub))
+                    Formula(q, T.body)
+                }
+                FieldBox("উত্তর", a) { a = it }
+                if (a.isNotBlank() && Latex.isFormula(a)) {
+                    Text("উত্তরের পূর্বরূপ", style = T.label.copy(color = Sub))
+                    Formula(a, T.body)
+                }
+                FieldBox("সংকেত (ঐচ্ছিক)", hint) { hint = it }
+                Text("সূত্র লিখতে: x^{2}, x_{i}, \\frac{a}{b}, \\sqrt{x}, \\alpha, \\pi", style = T.sub)
+                if (onDelete != null) {
+                    Text(
+                        "এই প্রশ্নটি মুছে ফেলো",
+                        style = T.label.copy(color = Color(0xFFC62828)),
+                        modifier = Modifier.pressable { confirmDel = true }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = canSave, onClick = { onSave(subject, q, a, hint) }) {
+                Text("সেভ", style = T.title.copy(color = if (canSave) Orange else Sub))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("বাতিল", style = T.body.copy(color = Sub)) }
+        }
+    )
+
+    if (confirmDel && onDelete != null) {
+        ConfirmDialog(
+            title = "প্রশ্ন মুছবে?",
+            text = "এই প্রশ্নের সব পরিসংখ্যানও মুছে যাবে। এটা ফেরানো যাবে না।",
+            confirmLabel = "মুছো",
+            onConfirm = {
+                confirmDel = false
+                onDelete()
+            },
+            onDismiss = { confirmDel = false }
+        )
+    }
+}
+
+@Composable
+private fun QuestionDetail(
+    q: Question,
+    onEdit: (() -> Unit)?,
+    onChanged: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val ctx = LocalContext.current
+    var showAns by remember(q.id) { mutableStateOf(false) }
+    var confirmReset by remember(q.id) { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(30.dp),
+        containerColor = Color.White,
+        title = { Text(q.subject, style = T.label.copy(color = Orange)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Formula(q.q, T.title)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatTile("${q.correct}", "ঠিক", Modifier.weight(1f))
+                    StatTile("${q.wrong}", "ভুল", Modifier.weight(1f))
+                    StatTile("${q.hints}", "সংকেত", Modifier.weight(1f))
+                }
+                Text("আয়ত্ত ${q.mastery()}% · ${statusOf(q)}", style = T.body.copy(fontWeight = FontWeight.SemiBold))
+                ProgressBar(q.mastery() / 100f)
+                if (q.hint.isNotBlank()) {
+                    Text("সংকেত", style = T.label.copy(color = Sub))
+                    Formula(q.hint, T.body)
+                }
+                if (showAns) {
+                    Text("উত্তর", style = T.label.copy(color = Sub))
+                    Formula(q.a, T.body.copy(color = Orange, fontWeight = FontWeight.SemiBold))
+                } else {
+                    Text("উত্তর দেখাও", style = T.label.copy(color = Orange), modifier = Modifier.pressable { showAns = true })
+                }
+                Text(
+                    "পরিসংখ্যান রিসেট করো",
+                    style = T.label.copy(color = Sub),
+                    modifier = Modifier.pressable { confirmReset = true }
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (onEdit != null) onEdit() else onDismiss()
+            }) {
+                Text(if (onEdit != null) "সম্পাদনা" else "ঠিক আছে", style = T.title.copy(color = Orange))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("বন্ধ", style = T.body.copy(color = Sub)) }
+        }
+    )
+
+    if (confirmReset) {
+        ConfirmDialog(
+            title = "পরিসংখ্যান রিসেট?",
+            text = "ঠিক, ভুল ও সংকেতের হিসাব শূন্য হবে। প্রশ্ন আর উত্তর থাকবে।",
+            confirmLabel = "রিসেট",
+            onConfirm = {
+                LearnStore.resetStats(ctx, q.id)
+                onChanged()
+                confirmReset = false
+            },
+            onDismiss = { confirmReset = false }
+        )
+    }
+}
+
+@Composable
+private fun SubjectManager(lvm: LearnVm, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    var newName by remember { mutableStateOf("") }
+    var renaming by remember { mutableStateOf<String?>(null) }
+    var renameTo by remember { mutableStateOf("") }
+    var deleting by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(30.dp),
+        containerColor = Color.White,
+        title = { Text("বিষয়সমূহ", style = T.title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                lvm.subjects.forEach { s ->
+                    val n = lvm.questions.count { it.subject == s }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(s, style = T.title.copy(fontSize = 16.sp))
+                            Text("$n টি প্রশ্ন", style = T.sub)
+                        }
+                        Text(
+                            "নাম বদলাও",
+                            style = T.label.copy(color = Orange),
+                            modifier = Modifier.pressable {
+                                renaming = s
+                                renameTo = s
+                            }
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        Text(
+                            "মুছো",
+                            style = T.label.copy(color = Color(0xFFC62828)),
+                            modifier = Modifier.pressable {
+                                if (n == 0) deleting = s
+                                else Toast.makeText(ctx, "আগে এই বিষয়ের প্রশ্ন মুছে ফেলো বা অন্য বিষয়ে সরাও।", Toast.LENGTH_LONG).show()
+                            }
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = newName,
+                        onValueChange = { newName = it },
+                        label = { Text("নতুন বিষয়") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Orange, focusedLabelColor = Orange, cursorColor = Orange
+                        )
+                    )
+                    Pill("যোগ") {
+                        if (LearnStore.addSubject(ctx, newName)) {
+                            newName = ""
+                            lvm.reload()
+                        } else {
+                            Toast.makeText(ctx, "নামটি খালি বা আগে থেকেই আছে।", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("বন্ধ", style = T.title.copy(color = Orange)) }
+        }
+    )
+
+    renaming?.let { old ->
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            shape = RoundedCornerShape(30.dp),
+            containerColor = Color.White,
+            title = { Text("বিষয়ের নাম বদলাও", style = T.title) },
+            text = {
+                OutlinedTextField(
+                    value = renameTo,
+                    onValueChange = { renameTo = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Orange, focusedLabelColor = Orange, cursorColor = Orange
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (LearnStore.renameSubject(ctx, old, renameTo)) {
+                        renaming = null
+                        lvm.reload()
+                    } else {
+                        Toast.makeText(ctx, "নামটি খালি বা আগে থেকেই আছে।", Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text("সেভ", style = T.title.copy(color = Orange)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { renaming = null }) { Text("বাতিল", style = T.body.copy(color = Sub)) }
+            }
+        )
+    }
+
+    deleting?.let { d ->
+        ConfirmDialog(
+            title = "বিষয় মুছবে?",
+            text = "\"$d\" বিষয়টি মুছে যাবে।",
+            confirmLabel = "মুছো",
+            onConfirm = {
+                if (LearnStore.deleteSubject(ctx, d)) lvm.reload()
+                deleting = null
+            },
+            onDismiss = { deleting = null }
+        )
+    }
+}
+
+// ───────────── অনুশীলন
+
+@Composable
+private fun PracticePart(lvm: LearnVm) {
+    val ctx = LocalContext.current
+    var subj by remember { mutableStateOf<String?>(null) }
+    var cur by remember { mutableStateOf(LearnStore.pickChallenge(ctx, null, null)) }
+
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Pill("সব", filled = subj == null) {
+            subj = null
+            cur = LearnStore.pickChallenge(ctx, null, null)
+        }
+        lvm.subjects.forEach { s ->
+            Pill(s, filled = subj == s) {
+                subj = s
+                cur = LearnStore.pickChallenge(ctx, s, null)
+            }
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+    val c = cur
+    if (c == null) {
+        SbCard {
+            Text("অনুশীলনের প্রশ্ন নেই", style = T.title)
+            Text("প্রশ্ন ট্যাবে গিয়ে প্রশ্ন যোগ করো।", style = T.sub)
+        }
+    } else {
+        ChallengeCard(c, "পরের প্রশ্ন") { cur = LearnStore.pickChallenge(ctx, subj, c.id) }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "অনুশীলনের উত্তর আয়ত্তের হিসাবে যায়। অ্যাপ আনলক হয় শুধু কোটার চ্যালেঞ্জে।",
+            style = T.sub
+        )
+    }
+}
+
+/** উত্তর যাচাই, সংকেত, উত্তর দেখানো। প্রতিটি চেষ্টা ও সংকেত সংরক্ষিত হয়। */
+@Composable
+fun ChallengeCard(q: Question, nextLabel: String, onNext: () -> Unit) {
+    val ctx = LocalContext.current
+    var input by remember(q.id) { mutableStateOf("") }
+    var hintOn by remember(q.id) { mutableStateOf(false) }
+    var revealOn by remember(q.id) { mutableStateOf(false) }
+    var hintCounted by remember(q.id) { mutableStateOf(false) }
+    var solved by remember(q.id) { mutableStateOf(false) }
+    var error by remember(q.id) { mutableStateOf<String?>(null) }
+
+    fun countHint() {
+        if (!hintCounted) {
+            hintCounted = true
+            LearnStore.recordHint(ctx, q.id)
+        }
+    }
+
+    SbCard {
+        Text(q.subject, style = T.label.copy(color = Orange))
+        Spacer(Modifier.height(6.dp))
+        Formula(q.q, T.title)
+        if (hintOn) {
+            Spacer(Modifier.height(10.dp))
+            Text("সংকেত", style = T.label.copy(color = Sub))
+            Formula(q.hint.ifBlank { "এই প্রশ্নে সংকেত লেখা নেই" }, T.body)
+        }
+        if (revealOn) {
+            Spacer(Modifier.height(10.dp))
+            Text("উত্তর", style = T.label.copy(color = Sub))
+            Formula(q.a, T.body.copy(color = Orange, fontWeight = FontWeight.SemiBold))
+        }
+        Spacer(Modifier.height(12.dp))
+        if (solved) {
+            Text("সঠিক উত্তর! 🎉", style = T.title.copy(color = Color(0xFF2E7D32)))
+            Spacer(Modifier.height(10.dp))
+            Pill(nextLabel, modifier = Modifier.fillMaxWidth()) { onNext() }
+        } else {
+            OutlinedTextField(
+                value = input,
+                onValueChange = {
+                    input = it
+                    error = null
+                },
+                label = { Text("তোমার উত্তর") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Orange, focusedLabelColor = Orange, cursorColor = Orange
+                )
+            )
+            error?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, style = T.sub.copy(color = Color(0xFFC62828)))
+            }
+            Spacer(Modifier.height(10.dp))
+            Pill("যাচাই করো", modifier = Modifier.fillMaxWidth()) {
+                val ok = Answers.matches(input, q.a)
+                LearnStore.recordAttempt(ctx, q.id, ok)
+                if (ok) solved = true else error = "মিলছে না। আবার ভেবে দেখো।"
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill("সংকেত", modifier = Modifier.weight(1f), filled = false) {
+                    hintOn = true
+                    countHint()
+                }
+                Pill("উত্তর দেখাও", modifier = Modifier.weight(1f), filled = false) {
+                    revealOn = true
+                    countHint()
+                }
+            }
+        }
+    }
+}
+
+// ───────────── কোটা চ্যালেঞ্জ (অ্যাপ ব্লকের সময় দেখায়)
+
+@Composable
+fun QuotaChallenge(app: String, onSolved: () -> Unit, onExit: () -> Unit) {
+    val ctx = LocalContext.current
+    var pick by remember { mutableStateOf(LearnStore.pickChallenge(ctx, null, null)) }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Cream)
+            .systemBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Mascot(R.drawable.mascot_pray, 160.dp)
+        Text(
+            "$app-এর সময় শেষ!",
+            style = T.display.copy(fontSize = 26.sp, lineHeight = 34.sp),
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "একটা প্রশ্নের সঠিক উত্তর দিলে আরও ${Quota.allowanceMin(ctx)} মিনিট পাবে।",
+            style = T.body.copy(color = Sub),
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(18.dp))
+        val q = pick
+        if (q == null) {
+            SbCard {
+                Text("এখনো কোনো প্রশ্ন নেই", style = T.title)
+                Text("StudyBuddy অ্যাপে গিয়ে প্রশ্ন যোগ করো। তারপর এখানে উত্তর দিয়ে আনলক করতে পারবে।", style = T.sub)
+            }
+            Spacer(Modifier.height(14.dp))
+            SbButton("বের হও", filled = false) { onExit() }
+        } else {
+            ChallengeCard(q, "আনলক করো") { onSolved() }
+            Spacer(Modifier.height(12.dp))
+            SbButton("অন্য প্রশ্ন", filled = false) {
+                pick = LearnStore.pickChallenge(ctx, null, q.id)
+            }
+        }
+    }
+}
+
+// ───────────── ড্যাশবোর্ড
+
+@Composable
+private fun DashboardPart(lvm: LearnVm) {
+    val ctx = LocalContext.current
+    val qs = lvm.questions
+    val attempted = qs.filter { it.attempts > 0 }
+    val avg = if (attempted.isEmpty()) 0 else attempted.map { it.mastery() }.average().toInt()
+    val totalCorrect = qs.sumOf { it.correct }
+    val totalWrong = qs.sumOf { it.wrong }
+    val totalHints = qs.sumOf { it.hints }
+    var detail by remember { mutableStateOf<Question?>(null) }
+    var auto by remember { mutableStateOf(StudyWidget.autoEnabled(ctx)) }
+
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatTile("${qs.size}", "মোট প্রশ্ন", Modifier.weight(1f))
+        StatTile("$totalCorrect", "সঠিক উত্তর", Modifier.weight(1f))
+        StatTile("$totalWrong", "ভুল উত্তর", Modifier.weight(1f))
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatTile("$avg%", "গড় আয়ত্ত", Modifier.weight(1f))
+        StatTile("$totalHints", "সংকেত নেওয়া", Modifier.weight(1f))
+        StatTile("${qs.count { it.isMastered() }}", "আয়ত্তে", Modifier.weight(1f))
+    }
+    Spacer(Modifier.height(14.dp))
+
+    SbCard {
+        Text("বিষয়ভিত্তিক অগ্রগতি", style = T.title)
+        Spacer(Modifier.height(10.dp))
+        if (lvm.subjects.isEmpty()) Text("কোনো বিষয় নেই।", style = T.sub)
+        lvm.subjects.forEach { s ->
+            val list = qs.filter { it.subject == s }
+            val att = list.filter { it.attempts > 0 }
+            val m = if (att.isEmpty()) 0 else att.map { it.mastery() }.average().toInt()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(s, style = T.body, modifier = Modifier.weight(1f))
+                Text("${list.size} প্রশ্ন · গড় $m%", style = T.label.copy(color = Sub))
+            }
+            Spacer(Modifier.height(6.dp))
+            ProgressBar(m / 100f)
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+
+    Spacer(Modifier.height(14.dp))
+    SbCard {
+        Text("আয়ত্তে আছে", style = T.title)
+        val mastered = qs.filter { it.isMastered() }
+        if (mastered.isEmpty()) Text("এখনো কোনো প্রশ্ন পুরোপুরি আয়ত্তে আসেনি।", style = T.sub)
+        mastered.forEach { q -> QuestionRow(q) { detail = q } }
+        Spacer(Modifier.height(14.dp))
+        Text("কঠিন মনে হচ্ছে", style = T.title)
+        val struggling = qs.filter { it.isStruggling() }
+        if (struggling.isEmpty()) Text("কঠিন প্রশ্ন নেই। ভালো যাচ্ছে!", style = T.sub)
+        struggling.forEach { q -> QuestionRow(q) { detail = q } }
+    }
+
+    Spacer(Modifier.height(14.dp))
+    SbCard {
+        Text("হোম স্ক্রিন উইজেট", style = T.title)
+        Text(
+            "ফোনের হোম স্ক্রিনে ফাঁকা জায়গায় চেপে ধরো → Widgets → StudyBuddy যোগ করো। উইজেটে আগের/পরের বোতাম আর উত্তর দেখানোর বোতাম আছে।",
+            style = T.sub
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("অটো বদল (প্রতি ৩০ মিনিটে)", style = T.body, modifier = Modifier.weight(1f))
+            SbSwitch(auto) {
+                auto = it
+                StudyWidget.setAuto(ctx, it)
+            }
+        }
+    }
+
+    detail?.let { d ->
+        QuestionDetail(
+            q = qs.firstOrNull { it.id == d.id } ?: d,
+            onEdit = null,
+            onChanged = { lvm.reload() },
+            onDismiss = { detail = null }
+        )
+    }
+}
+
+@Composable
+private fun QuestionRow(q: Question, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+            .pressable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(Latex.plain(q.q), style = T.body, maxLines = 2)
+            Text("${q.subject} · ${q.mastery()}%", style = T.label.copy(color = Sub))
+        }
+    }
+}
