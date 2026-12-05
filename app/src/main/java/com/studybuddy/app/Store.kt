@@ -92,6 +92,50 @@ object Store {
     fun sensitivity(c: Context) = p(c).getInt("sens", 85)
     fun setSensitivity(c: Context, v: Int) = p(c).edit().putInt("sens", v).apply()
 
+    // ---- onboarding
+    fun onboarded(c: Context) = p(c).getBoolean("onboarded", false)
+    fun setOnboarded(c: Context, v: Boolean) = p(c).edit().putBoolean("onboarded", v).apply()
+
+    fun manualTotal(c: Context) = p(c).getLong("manual_total", 25 * 60_000L)
+    fun setManualTotal(c: Context, v: Long) = p(c).edit().putLong("manual_total", v).apply()
+
+    // ---- daily stats (focus seconds, blocks, alerts) keyed by yyyyMMdd
+    private fun dayKey(offset: Int = 0): String {
+        val cal = Calendar.getInstance()
+        cal.add(Calendar.DAY_OF_YEAR, -offset)
+        return "%04d%02d%02d".format(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
+    }
+
+    fun addFocusSeconds(c: Context, n: Int) {
+        val k = "f_" + dayKey()
+        p(c).edit().putLong(k, p(c).getLong(k, 0L) + n).apply()
+    }
+
+    fun incBlocks(c: Context) {
+        val k = "b_" + dayKey()
+        p(c).edit().putInt(k, p(c).getInt(k, 0) + 1).apply()
+    }
+
+    fun incAlerts(c: Context) {
+        val k = "a_" + dayKey()
+        p(c).edit().putInt(k, p(c).getInt(k, 0) + 1).apply()
+    }
+
+    fun todayFocusMin(c: Context): Int = (p(c).getLong("f_" + dayKey(), 0L) / 60).toInt()
+    fun todayBlocks(c: Context): Int = p(c).getInt("b_" + dayKey(), 0)
+    fun todayAlerts(c: Context): Int = p(c).getInt("a_" + dayKey(), 0)
+
+    /** last 7 days, oldest first: (bangla short day name, focus minutes) */
+    fun week(c: Context): List<Pair<String, Int>> {
+        val names = listOf("রবি", "সোম", "মঙ্গ", "বুধ", "বৃহ", "শুক্র", "শনি")
+        return (6 downTo 0).map { off ->
+            val cal = Calendar.getInstance()
+            cal.add(Calendar.DAY_OF_YEAR, -off)
+            val label = names[cal.get(Calendar.DAY_OF_WEEK) - 1]
+            label to (p(c).getLong("f_" + dayKey(off), 0L) / 60).toInt()
+        }
+    }
+
     // ---- sound: mode = default | ringtone | file
     fun soundMode(c: Context) = p(c).getString("sound_mode", "default") ?: "default"
     fun soundValue(c: Context) = p(c).getString("sound_value", "") ?: ""

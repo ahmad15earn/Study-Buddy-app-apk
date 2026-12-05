@@ -19,6 +19,7 @@ class BlockerService : AccessibilityService() {
         val now = System.currentTimeMillis()
         if (now - lastShown > 700) {
             lastShown = now
+            Store.incBlocks(this)
             try {
                 startActivity(
                     Intent(this, BlockActivity::class.java)

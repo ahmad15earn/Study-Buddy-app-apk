@@ -31,7 +31,7 @@ object Notifier {
         Build.VERSION.SDK_INT < 33 ||
             c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    fun mascot(c: Context, id: Int, line: Line) {
+    fun mascot(c: Context, id: Int, line: Msg) {
         if (!canPost(c)) return
         ensureChannels(c)
         val bmp = BitmapFactory.decodeResource(c.resources, line.res)

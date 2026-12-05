@@ -5,7 +5,19 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -15,6 +27,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -95,6 +108,7 @@ fun SbCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() ->
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         color = Color.White,
+        shadowElevation = 2.dp,
         border = BorderStroke(1.dp, Line)
     ) {
         Column(Modifier.padding(18.dp), content = content)
@@ -150,4 +164,81 @@ fun Mascot(res: Int, size: Dp, modifier: Modifier = Modifier) {
             .height(size)
             .scale(sc.value)
     )
+}
+
+
+/** Circular progress ring (like the stopwatch reference) with content in the middle. */
+@Composable
+fun Ring(progress: Float, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val p by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = spring(dampingRatio = 1f, stiffness = Spring.StiffnessLow),
+        label = "ring"
+    )
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 16.dp.toPx()
+            val half = stroke / 2f
+            val sz = Size(size.width - stroke, size.height - stroke)
+            drawArc(
+                color = OrangeSoft, startAngle = -90f, sweepAngle = 360f, useCenter = false,
+                topLeft = Offset(half, half), size = sz, style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+            if (p > 0.005f) {
+                drawArc(
+                    color = Orange, startAngle = -90f, sweepAngle = 360f * p, useCenter = false,
+                    topLeft = Offset(half, half), size = sz, style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+            }
+        }
+        content()
+    }
+}
+
+@Composable
+fun StatTile(value: String, label: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(24.dp),
+        color = Color.White,
+        shadowElevation = 2.dp,
+        border = BorderStroke(1.dp, Line)
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) {
+            Text(value, style = T.title.copy(fontSize = 26.sp, lineHeight = 32.sp, color = Orange))
+            Text(label, style = T.sub)
+        }
+    }
+}
+
+/** Seven soft bars, today highlighted. Height animates with a critically-damped spring. */
+@Composable
+fun WeekBars(data: List<Pair<String, Int>>) {
+    val max = maxOf(30, data.maxOfOrNull { it.second } ?: 0)
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom
+    ) {
+        data.forEachIndexed { i, (label, v) ->
+            val h by animateDpAsState(
+                targetValue = (6 + 84f * v / max).dp,
+                animationSpec = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow),
+                label = "bar"
+            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(38.dp)) {
+                Text(if (v > 0) "$v" else "", style = T.label.copy(color = Sub, fontSize = 10.sp))
+                Spacer(Modifier.height(4.dp))
+                Box(
+                    Modifier
+                        .width(24.dp)
+                        .height(h)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (i == data.lastIndex) Orange else Color(0xFFFFC9A8))
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(label, style = T.label.copy(color = if (i == data.lastIndex) Ink else Sub, fontSize = 11.sp))
+            }
+        }
+    }
 }

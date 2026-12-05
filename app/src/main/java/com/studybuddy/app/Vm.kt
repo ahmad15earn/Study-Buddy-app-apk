@@ -32,6 +32,12 @@ class AppVm(private val c: Context) {
     var a11y by mutableStateOf(false)
     var overlay by mutableStateOf(false)
     var notif by mutableStateOf(true)
+    var onboarded by mutableStateOf(Store.onboarded(c))
+    var todayMin by mutableIntStateOf(Store.todayFocusMin(c))
+    var todayBlocks by mutableIntStateOf(Store.todayBlocks(c))
+    var todayAlerts by mutableIntStateOf(Store.todayAlerts(c))
+    var week by mutableStateOf(Store.week(c))
+    var manualTotal by mutableLongStateOf(Store.manualTotal(c))
 
     private var recorder: MediaRecorder? = null
     private var preview: MediaPlayer? = null
@@ -39,7 +45,25 @@ class AppVm(private val c: Context) {
 
     val manualRunning: Boolean get() = manualEnd > now
 
+    fun refreshStats() {
+        todayMin = Store.todayFocusMin(c)
+        todayBlocks = Store.todayBlocks(c)
+        todayAlerts = Store.todayAlerts(c)
+        week = Store.week(c)
+    }
+
+    fun finishOnboarding() {
+        Store.setOnboarded(c, true)
+        onboarded = true
+        toggleGuard(true)
+    }
+
+    fun showTutorial() {
+        onboarded = false
+    }
+
     fun refresh() {
+        refreshStats()
         guardOn = Store.guardOn(c)
         manualEnd = Store.manualEnd(c)
         a11y = Perms.accessibility(c)
@@ -65,6 +89,8 @@ class AppVm(private val c: Context) {
         val end = System.currentTimeMillis() + minutes * 60_000L
         Store.setManualEnd(c, end)
         manualEnd = end
+        Store.setManualTotal(c, minutes * 60_000L)
+        manualTotal = minutes * 60_000L
         now = System.currentTimeMillis()
         Store.setGuardOn(c, true)
         guardOn = true
@@ -91,6 +117,7 @@ class AppVm(private val c: Context) {
         val list = schedules + Schedule(System.currentTimeMillis(), title, start, end, days, true)
         schedules = list
         Store.saveSchedules(c, list)
+        if (!guardOn) toggleGuard(true)
     }
 
     fun deleteSchedule(id: Long) {

@@ -9,6 +9,9 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -71,7 +74,7 @@ import kotlinx.coroutines.withContext
 // ───────────────────────── shared header
 
 @Composable
-fun Header(title: String, subtitle: String, logo: Boolean = false) {
+fun Header(title: String, subtitle: String, logo: Boolean = false, onHelp: (() -> Unit)? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 18.dp)) {
         if (logo) {
             Image(
@@ -82,9 +85,19 @@ fun Header(title: String, subtitle: String, logo: Boolean = false) {
             )
             Spacer(Modifier.width(14.dp))
         }
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(title, style = T.display)
             Text(subtitle, style = T.sub)
+        }
+        if (onHelp != null) {
+            Box(
+                Modifier
+                    .pressable(onClick = onHelp)
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(OrangeSoft),
+                contentAlignment = Alignment.Center
+            ) { Text("?", style = T.title.copy(color = Orange)) }
         }
     }
 }
@@ -95,34 +108,69 @@ fun Header(title: String, subtitle: String, logo: Boolean = false) {
 fun FocusScreen(vm: AppVm) {
     val ctx = LocalContext.current
     val running = vm.manualRunning
-    val remain = if (running) ((vm.manualEnd - vm.now) / 1000).coerceAtLeast(0) else 0L
+    val remainMs = if (running) (vm.manualEnd - vm.now).coerceAtLeast(0L) else 0L
+    val remain = remainMs / 1000
     var minutes by remember { mutableStateOf(25) }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.refresh() }
+    val progress = if (running) remainMs.toFloat() / vm.manualTotal.coerceAtLeast(1L).toFloat() else 1f
 
-    Header("StudyBuddy", "কম রিলস, বেশি শেখা।", logo = true)
+    Header("StudyBuddy", "কম রিলস, বেশি শেখা।", logo = true, onHelp = { vm.showTutorial() })
+
+    if (!vm.a11y || !vm.overlay || !vm.notif) {
+        SbCard {
+            Text("একটু সেটআপ বাকি", style = T.title)
+            Text("অ্যাপ ব্লক ও মাসকট পপ-আপের জন্য এই অনুমতিগুলো লাগবে।", style = T.sub)
+            Spacer(Modifier.height(10.dp))
+            PermRow("অ্যাপ ব্লক (Accessibility)", vm.a11y) { Perms.openAccessibility(ctx) }
+            PermRow("অন্য অ্যাপের ওপর মাসকট দেখানো", vm.overlay) { Perms.openOverlay(ctx) }
+            if (Build.VERSION.SDK_INT >= 33) {
+                PermRow("নোটিফিকেশন", vm.notif) { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+            }
+            if (!vm.a11y) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Accessibility অন করতে না পারলে: App info → ⋮ → \"Allow restricted settings\", তারপর আবার চেষ্টা করো।",
+                    style = T.sub
+                )
+                Spacer(Modifier.height(8.dp))
+                SbButton("App info খোলো", filled = false) { Perms.openAppInfo(ctx) }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+    }
 
     SbCard {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Mascot(if (running) R.drawable.mascot_stern else R.drawable.mascot_smug, 130.dp)
-            Spacer(Modifier.height(6.dp))
+            Ring(progress, Modifier.size(250.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Mascot(if (running) R.drawable.mascot_stern else R.drawable.mascot_smug, 100.dp)
+                    val shown = if (running) "%02d:%02d".format(remain / 60, remain % 60) else "%02d:00".format(minutes)
+                    Text(shown, style = T.timer.copy(fontSize = 46.sp, lineHeight = 54.sp, letterSpacing = (-1).sp))
+                }
+            }
+            Spacer(Modifier.height(10.dp))
             Text(
                 if (running) "আমি পাহারায় আছি। তুমি শুধু পড়ো!" else "চলো, আজ একটা সেশন জিতি!",
                 style = T.sub, textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(6.dp))
-            val shown = if (running) "%02d:%02d".format(remain / 60, remain % 60) else "%02d:00".format(minutes)
-            Text(shown, style = T.timer)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             if (!running) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(24.dp)).background(OrangeSoft).padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     listOf(15, 25, 45, 60).forEach { m ->
                         val sel = m == minutes
+                        val bg by animateColorAsState(
+                            if (sel) Orange else Color.Transparent,
+                            spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium), label = "seg"
+                        )
                         Box(
                             Modifier
                                 .pressable { minutes = m }
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(if (sel) Orange else OrangeSoft)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .background(bg)
+                                .padding(horizontal = 18.dp, vertical = 9.dp)
                         ) {
                             Text("$m মি.", style = T.label.copy(fontSize = 13.sp, color = if (sel) Color.White else Orange))
                         }
@@ -134,6 +182,13 @@ fun FocusScreen(vm: AppVm) {
                 SbButton("থামাও", filled = false) { vm.stopManual() }
             }
         }
+    }
+
+    Spacer(Modifier.height(14.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatTile("${vm.todayMin} মি.", "আজ ফোকাস", Modifier.weight(1f))
+        StatTile("${vm.todayBlocks}", "অ্যাপ আটকানো", Modifier.weight(1f))
+        StatTile("${vm.todayAlerts}", "অ্যালার্ট", Modifier.weight(1f))
     }
 
     Spacer(Modifier.height(14.dp))
@@ -150,27 +205,12 @@ fun FocusScreen(vm: AppVm) {
         Text(vm.statusLine(), style = T.body.copy(color = Orange, fontWeight = FontWeight.Medium))
     }
 
-    if (!vm.a11y || !vm.overlay || !vm.notif) {
+    Spacer(Modifier.height(14.dp))
+    SbCard {
+        Text("এই সপ্তাহ", style = T.title)
+        Text("প্রতিদিন কত মিনিট ফোকাস করেছ", style = T.sub)
         Spacer(Modifier.height(14.dp))
-        SbCard {
-            Text("একটু সেটআপ বাকি", style = T.title)
-            Text("অ্যাপ ব্লক ও মাসকট পপ-আপের জন্য এই অনুমতিগুলো লাগবে।", style = T.sub)
-            Spacer(Modifier.height(10.dp))
-            PermRow("অ্যাপ ব্লক (Accessibility)", vm.a11y) { Perms.openAccessibility(ctx) }
-            PermRow("অন্য অ্যাপের ওপর মাসকট দেখানো", vm.overlay) { Perms.openOverlay(ctx) }
-            if (Build.VERSION.SDK_INT >= 33) {
-                PermRow("নোটিফিকেশন", vm.notif) { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
-            }
-            if (!vm.a11y) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Accessibility অন করতে না পারলে: App info (নিচের বোতাম) → ⋮ → \"Allow restricted settings\", তারপর আবার চেষ্টা করো।",
-                    style = T.sub
-                )
-                Spacer(Modifier.height(8.dp))
-                SbButton("App info খোলো", filled = false) { Perms.openAppInfo(ctx) }
-            }
-        }
+        WeekBars(vm.week)
     }
 }
 
@@ -227,6 +267,10 @@ fun ScheduleScreen(vm: AppVm) {
         SbCard(Modifier.padding(bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
+                    if (Store.isActive(s, vm.now)) {
+                        Chip("● এখন চলছে")
+                        Spacer(Modifier.height(6.dp))
+                    }
                     Text(s.title, style = T.title)
                     Text("${fmtTime(s.startMin)} – ${fmtTime(s.endMin)}", style = T.body.copy(color = Orange, fontWeight = FontWeight.Medium))
                     Text(daysSummary(s.days), style = T.sub)
@@ -269,6 +313,19 @@ fun AddScheduleDialog(onDismiss: () -> Unit, onSave: (String, Int, Int, Int) -> 
                         focusedBorderColor = Orange, focusedLabelColor = Orange, cursorColor = Orange
                     )
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("ক্লাস", "পড়াশোনা", "কোচিং").forEach { t ->
+                        Box(
+                            Modifier
+                                .pressable { title = t }
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (title == t) Orange else OrangeSoft)
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            Text(t, style = T.label.copy(fontSize = 12.sp, color = if (title == t) Color.White else Orange))
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TimeBox("শুরু", start, Modifier.weight(1f)) { start = it }
                     TimeBox("শেষ", end, Modifier.weight(1f)) { end = it }
@@ -348,7 +405,7 @@ fun BlockScreen(vm: AppVm) {
     ) {
         item {
             Column {
-                Header("ব্লক তালিকা", "ফোকাসের সময় এই অ্যাপগুলো বন্ধ থাকবে")
+                Header("ব্লক তালিকা", "${vm.blocked.size}টি অ্যাপ ফোকাসের সময় বন্ধ থাকবে")
                 SbCard {
                     Text("সবসময় চালু থাকবে", style = T.title)
                     Text("ফোন কল ও SMS। WhatsApp-ও ডিফল্টে ব্লক হয় না — শুধু যেগুলো অন করবে সেগুলোই বন্ধ হবে।", style = T.sub)

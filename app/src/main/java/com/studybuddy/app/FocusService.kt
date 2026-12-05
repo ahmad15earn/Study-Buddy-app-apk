@@ -120,6 +120,7 @@ class FocusService : Service(), SensorEventListener {
             releaseWake()
             Notifier.mascot(this, MASCOT_ID, Mascots.done())
         }
+        if (active) Store.addFocusSeconds(this, 3)
         wasActive = active
 
         val shouldSense = active && Store.motionOn(this)
@@ -174,6 +175,7 @@ class FocusService : Service(), SensorEventListener {
         if (!Store.focusActive(this) || !Store.motionOn(this)) return
         if (System.currentTimeMillis() < armedAt) return
         playing = true
+        Store.incAlerts(this)
         Notifier.mascot(this, MASCOT_ID, Mascots.alert())
         vibrate()
         player = AlertSound.player(this, true)

@@ -78,10 +78,18 @@ fun App(vm: AppVm) {
     var tab by rememberSaveable { mutableStateOf(0) }
 
     LaunchedEffect(Unit) {
+        var n = 0
         while (true) {
             vm.now = System.currentTimeMillis()
+            n++
+            if (n % 3 == 0) vm.refreshStats()
             delay(1000)
         }
+    }
+
+    if (!vm.onboarded) {
+        Onboarding(vm)
+        return
     }
 
     Box(Modifier.fillMaxSize().background(Bg)) {
