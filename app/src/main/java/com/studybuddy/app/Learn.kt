@@ -135,6 +135,55 @@ object LearnStore {
         return true
     }
 
+    /** সব বিষয় ও প্রশ্ন (পরিসংখ্যানসহ) এক JSON লেখায়। */
+    fun exportJson(c: Context): String {
+        val o = JSONObject()
+        o.put("app", "StudyBuddy")
+        o.put("version", 1)
+        val sa = JSONArray()
+        subjects(c).forEach { sa.put(it) }
+        o.put("subjects", sa)
+        val ia = JSONArray()
+        all(c).forEach { ia.put(toJson(it)) }
+        o.put("items", ia)
+        return o.toString()
+    }
+
+    /**
+     * নতুন ID দিয়ে যোগ হয়। একই বিষয়, প্রশ্ন ও উত্তর আগে থেকে থাকলে বাদ যায়।
+     * কিছু মোছা বা বদলানো হয় না। ভুল লেখা হলে -১ ফেরত।
+     */
+    fun importJson(c: Context, text: String): Int {
+        return try {
+            val o = JSONObject(text.trim())
+            val items = o.getJSONArray("items")
+            val subs = subjects(c).toMutableList()
+            val oSubs = o.optJSONArray("subjects")
+            if (oSubs != null) {
+                for (i in 0 until oSubs.length()) {
+                    val n = oSubs.getString(i)
+                    if (subs.none { it.equals(n, ignoreCase = true) }) subs.add(n)
+                }
+            }
+            val cur = all(c).toMutableList()
+            var added = 0
+            var seed = System.currentTimeMillis()
+            for (i in 0 until items.length()) {
+                val q = fromJson(items.getJSONObject(i))
+                if (cur.any { it.subject == q.subject && it.q == q.q && it.a == q.a }) continue
+                if (subs.none { it == q.subject }) subs.add(q.subject)
+                seed++
+                cur.add(q.copy(id = seed))
+                added++
+            }
+            saveSubjects(c, subs)
+            saveAll(c, cur)
+            added
+        } catch (e: Exception) {
+            -1
+        }
+    }
+
     /** দুর্বল প্রশ্নের দিকে ঝোঁক, তবে একই প্রশ্ন পর পর আসে না। */
     fun pickChallenge(c: Context, subject: String?, excludeId: Long?): Question? {
         val pool = all(c).filter { subject == null || it.subject == subject }

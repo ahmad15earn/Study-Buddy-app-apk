@@ -1,5 +1,7 @@
 package com.studybuddy.app
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -138,6 +140,8 @@ private fun QuestionsPart(lvm: LearnVm) {
     var editing by remember { mutableStateOf<Question?>(null) }
     var detail by remember { mutableStateOf<Question?>(null) }
     var subjOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var weakFirst by remember { mutableStateOf(false) }
 
     Pill("＋ নতুন প্রশ্ন", modifier = Modifier.fillMaxWidth()) { creating = true }
     Spacer(Modifier.height(8.dp))
@@ -150,9 +154,20 @@ private fun QuestionsPart(lvm: LearnVm) {
         Pill("সব", filled = filter == null) { filter = null }
         lvm.subjects.forEach { s -> Pill(s, filled = filter == s) { filter = s } }
     }
+    Spacer(Modifier.height(12.dp))
+    FieldBox("খুঁজুন (প্রশ্ন বা উত্তরে)", query) { query = it }
+    Spacer(Modifier.height(8.dp))
+    Pill(
+        if (weakFirst) "দুর্বল প্রশ্ন আগে ✓" else "দুর্বল প্রশ্ন আগে দেখাও",
+        modifier = Modifier.fillMaxWidth(),
+        filled = weakFirst
+    ) { weakFirst = !weakFirst }
     Spacer(Modifier.height(14.dp))
 
-    val shown = lvm.questions.filter { filter == null || it.subject == filter }
+    val shown = lvm.questions
+        .filter { filter == null || it.subject == filter }
+        .filter { query.isBlank() || it.q.contains(query, ignoreCase = true) || it.a.contains(query, ignoreCase = true) }
+        .let { list -> if (weakFirst) list.sortedBy { if (it.attempts == 0) 101 else it.mastery() } else list }
     if (shown.isEmpty()) {
         SbCard {
             Text(if (lvm.questions.isEmpty()) "এখনো কোনো প্রশ্ন নেই" else "এই বিষয়ে প্রশ্ন নেই", style = T.title)
@@ -358,6 +373,15 @@ private fun QuestionDetail(
                 } else {
                     Text("উত্তর দেখাও", style = T.label.copy(color = Orange), modifier = Modifier.pressable { showAns = true })
                 }
+                Text(
+                    "প্রশ্নটির কপি বানাও",
+                    style = T.label.copy(color = Orange),
+                    modifier = Modifier.pressable {
+                        LearnStore.addQuestion(ctx, q.subject, q.q, q.a, q.hint)
+                        onChanged()
+                        Toast.makeText(ctx, "কপি যোগ হয়েছে", Toast.LENGTH_SHORT).show()
+                    }
+                )
                 Text(
                     "পরিসংখ্যান রিসেট করো",
                     style = T.label.copy(color = Sub),
@@ -686,6 +710,7 @@ private fun DashboardPart(lvm: LearnVm) {
     val totalHints = qs.sumOf { it.hints }
     var detail by remember { mutableStateOf<Question?>(null) }
     var auto by remember { mutableStateOf(StudyWidget.autoEnabled(ctx)) }
+    var importOpen by remember { mutableStateOf(false) }
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         StatTile("${qs.size}", "মোট প্রশ্ন", Modifier.weight(1f))
@@ -748,6 +773,27 @@ private fun DashboardPart(lvm: LearnVm) {
         }
     }
 
+    Spacer(Modifier.height(14.dp))
+    SbCard {
+        Text("ব্যাকআপ", style = T.title)
+        Text(
+            "সব প্রশ্ন ক্লিপবোর্ডে কপি করে কোথাও রেখে দাও। দরকারে পেস্ট করে ফিরিয়ে আনো। কিছু মুছে যায় না, শুধু নতুন যোগ হয়।",
+            style = T.sub
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill("কপি করো", modifier = Modifier.weight(1f)) {
+                val cm = ctx.getSystemService(ClipboardManager::class.java)
+                cm.setPrimaryClip(ClipData.newPlainText("StudyBuddy", LearnStore.exportJson(ctx)))
+                Toast.makeText(ctx, "${qs.size}টি প্রশ্ন ক্লিপবোর্ডে কপি হয়েছে", Toast.LENGTH_SHORT).show()
+            }
+            Pill("পেস্ট করে আনো", modifier = Modifier.weight(1f), filled = false) { importOpen = true }
+        }
+    }
+    if (importOpen) {
+        ImportDialog(lvm = lvm, onDismiss = { importOpen = false })
+    }
+
     detail?.let { d ->
         QuestionDetail(
             q = qs.firstOrNull { it.id == d.id } ?: d,
@@ -772,4 +818,53 @@ private fun QuestionRow(q: Question, onClick: () -> Unit) {
             Text("${q.subject} · ${q.mastery()}%", style = T.label.copy(color = Sub))
         }
     }
+}
+
+@Composable
+private fun ImportDialog(lvm: LearnVm, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    var text by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(30.dp),
+        containerColor = Color.White,
+        title = { Text("ব্যাকআপ ইমপোর্ট", style = T.title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("কপি করা ব্যাকআপের লেখা এখানে পেস্ট করো।", style = T.sub)
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Orange, focusedLabelColor = Orange, cursorColor = Orange
+                    )
+                )
+                Pill("ক্লিপবোর্ড থেকে বসাও", filled = false) {
+                    val cm = ctx.getSystemService(ClipboardManager::class.java)
+                    val clip = cm.primaryClip
+                    if (clip != null && clip.itemCount > 0) {
+                        text = clip.getItemAt(0).text?.toString() ?: ""
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val n = LearnStore.importJson(ctx, text)
+                if (n < 0) {
+                    Toast.makeText(ctx, "লেখাটা সঠিক ব্যাকআপ নয়।", Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(ctx, "${n}টি নতুন প্রশ্ন যোগ হয়েছে।", Toast.LENGTH_LONG).show()
+                    lvm.reload()
+                    onDismiss()
+                }
+            }) { Text("ইমপোর্ট", style = T.title.copy(color = Orange)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("বাতিল", style = T.body.copy(color = Sub)) }
+        }
+    )
 }

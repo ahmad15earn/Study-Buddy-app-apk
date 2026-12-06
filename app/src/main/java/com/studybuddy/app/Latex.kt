@@ -189,7 +189,8 @@ private fun SegRow(segs: List<LSeg>, style: TextStyle) {
 }
 
 private fun annotate(run: List<LTxt>, style: TextStyle): AnnotatedString {
-    val base = if (style.fontSize.isSpecified) style.fontSize.value else 16f
+    val raw = style.fontSize.value
+    val base = if (raw.isNaN()) 16f else raw
     val small = (base * 0.72f).sp
     return buildAnnotatedString {
         run.forEach { t ->
