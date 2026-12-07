@@ -149,6 +149,7 @@ object Store {
         return when (soundMode(c)) {
             "ringtone" -> if (v.isNotEmpty()) Uri.parse(v) else defaultAlarm()
             "file" -> if (v.isNotEmpty() && File(v).exists()) Uri.fromFile(File(v)) else defaultAlarm()
+            "raw" -> if (v.isNotEmpty()) Uri.parse("android.resource://" + c.packageName + "/raw/" + v) else defaultAlarm()
             else -> defaultAlarm()
         }
     }

@@ -75,7 +75,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun Header(title: String, subtitle: String, logo: Boolean = false, onHelp: (() -> Unit)? = null) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 18.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
         if (logo) {
             Image(
                 painter = painterResource(R.drawable.mascot_logo),
@@ -265,6 +265,8 @@ fun AlertScreen(vm: AppVm) {
     }
 
     Header("মোশন অ্যালার্ট", "ফোন ধরলেই সতর্ক করবে")
+    ToneCard()
+    Spacer(Modifier.height(14.dp))
 
     SbCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -307,6 +309,14 @@ fun AlertScreen(vm: AppVm) {
         Spacer(Modifier.height(12.dp))
 
         SoundOption(Icons.Rounded.MusicNote, "ডিফল্ট অ্যালার্ম", vm.soundMode == "default") { vm.useDefaultSound() }
+        BuiltinSounds.forEach { (key, label) ->
+            SoundOption(Icons.Rounded.MusicNote, label, vm.soundMode == "raw" && vm.soundName == label) {
+                vm.stopPreview()
+                Store.setSound(ctx, "raw", key, label)
+                vm.soundMode = "raw"
+                vm.soundName = label
+            }
+        }
         SoundOption(Icons.Rounded.MusicNote, "ফোনের রিংটোন থেকে বাছো", vm.soundMode == "ringtone") {
             val i = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
                 .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL)

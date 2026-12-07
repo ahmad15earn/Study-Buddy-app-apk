@@ -114,11 +114,13 @@ class FocusService : Service(), SensorEventListener {
         if (active && !wasActive) {
             armedAt = System.currentTimeMillis() + 10_000
             acquireWake()
-            if (!manual) Notifier.mascot(this, MASCOT_ID, Mascots.start(title))
+            Fx.play(this, R.raw.among_us_role_reveal)
+            if (!manual) Notifier.mascot(this, MASCOT_ID, Mascots.start(this, title))
         } else if (!active && wasActive) {
             stopAlert()
             releaseWake()
-            Notifier.mascot(this, MASCOT_ID, Mascots.done())
+            Fx.play(this, R.raw.blush_rizz)
+            Notifier.mascot(this, MASCOT_ID, Mascots.done(this))
         }
         if (active) Store.addFocusSeconds(this, 3)
         wasActive = active
@@ -176,7 +178,7 @@ class FocusService : Service(), SensorEventListener {
         if (System.currentTimeMillis() < armedAt) return
         playing = true
         Store.incAlerts(this)
-        Notifier.mascot(this, MASCOT_ID, Mascots.alert())
+        Notifier.mascot(this, MASCOT_ID, Mascots.alert(this))
         vibrate()
         player = AlertSound.player(this, true)
         handler.postDelayed({ stopAlert() }, 10_000)

@@ -43,16 +43,26 @@ import androidx.compose.ui.unit.sp
 // ───────────── শেয়ার্ড ছোট অংশ
 
 @Composable
-fun Pill(text: String, modifier: Modifier = Modifier, filled: Boolean = true, onClick: () -> Unit) {
+fun Pill(
+    text: String,
+    modifier: Modifier = Modifier,
+    filled: Boolean = true,
+    compact: Boolean = false,
+    onClick: () -> Unit
+) {
     Box(
         modifier
             .pressable(onClick = onClick)
             .clip(RoundedCornerShape(22.dp))
             .background(if (filled) Orange else OrangeSoft)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .padding(horizontal = if (compact) 4.dp else 14.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, style = T.label.copy(fontSize = 13.sp, color = if (filled) Color.White else Orange))
+        Text(
+            text,
+            maxLines = 1,
+            style = T.label.copy(fontSize = if (compact) 12.sp else 13.sp, color = if (filled) Color.White else Orange)
+        )
     }
 }
 
@@ -112,7 +122,7 @@ private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> U
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         options.forEachIndexed { i, label ->
-            Pill(label, modifier = Modifier.weight(1f), filled = i == selected) { onSelect(i) }
+            Pill(label, modifier = Modifier.weight(1f), filled = i == selected, compact = true) { onSelect(i) }
         }
     }
 }
@@ -123,11 +133,12 @@ private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> U
 fun LearnScreen(lvm: LearnVm) {
     var sub by remember { mutableStateOf(0) }
     Header("শেখা", "প্রশ্ন বানাও, অনুশীলন করো, অগ্রগতি দেখো")
-    Segmented(listOf("প্রশ্ন", "অনুশীলন", "ড্যাশবোর্ড"), sub) { sub = it }
+    Segmented(listOf("প্রশ্ন", "কার্ড", "অনুশীলন", "ড্যাশবোর্ড"), sub) { sub = it }
     Spacer(Modifier.height(14.dp))
     when (sub) {
         0 -> QuestionsPart(lvm)
-        1 -> PracticePart(lvm)
+        1 -> FlashPart(lvm)
+        2 -> PracticePart(lvm)
         else -> DashboardPart(lvm)
     }
 }
@@ -607,7 +618,7 @@ fun ChallengeCard(q: Question, nextLabel: String, onNext: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         if (solved) {
-            Text("সঠিক উত্তর! 🎉", style = T.title.copy(color = Color(0xFF2E7D32)))
+            Text(Tone.right(ctx), style = T.title.copy(color = Color(0xFF2E7D32)))
             Spacer(Modifier.height(10.dp))
             Pill(nextLabel, modifier = Modifier.fillMaxWidth()) { onNext() }
         } else {
@@ -633,7 +644,8 @@ fun ChallengeCard(q: Question, nextLabel: String, onNext: () -> Unit) {
             Pill("যাচাই করো", modifier = Modifier.fillMaxWidth()) {
                 val ok = Answers.matches(input, q.a)
                 LearnStore.recordAttempt(ctx, q.id, ok)
-                if (ok) solved = true else error = "মিলছে না। আবার ভেবে দেখো।"
+                Fx.play(ctx, if (ok) R.raw.ding else R.raw.emotional_damage)
+                if (ok) solved = true else error = Tone.wrong(ctx)
             }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -668,13 +680,13 @@ fun QuotaChallenge(app: String, onSolved: () -> Unit, onExit: () -> Unit) {
     ) {
         Mascot(R.drawable.mascot_pray, 160.dp)
         Text(
-            "$app-এর সময় শেষ!",
+            Tone.quotaTitle(ctx, app),
             style = T.display.copy(fontSize = 26.sp, lineHeight = 34.sp),
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "একটা প্রশ্নের সঠিক উত্তর দিলে আরও ${Quota.allowanceMin(ctx)} মিনিট পাবে।",
+            Tone.quotaIntro(ctx, Quota.allowanceMin(ctx)),
             style = T.body.copy(color = Sub),
             textAlign = TextAlign.Center
         )
@@ -760,12 +772,12 @@ private fun DashboardPart(lvm: LearnVm) {
     SbCard {
         Text("হোম স্ক্রিন উইজেট", style = T.title)
         Text(
-            "ফোনের হোম স্ক্রিনে ফাঁকা জায়গায় চেপে ধরো → Widgets → StudyBuddy যোগ করো। উইজেটে আগের/পরের বোতাম আর উত্তর দেখানোর বোতাম আছে।",
+            "ফোনের হোম স্ক্রিনে ফাঁকা জায়গায় চেপে ধরো → Widgets → StudyBuddy যোগ করো। উইজেটে কার্ড টান দিলে পরের (র‍্যান্ডম) কার্ড আসে, ট্যাপ করলে উত্তর দেখা যায়।",
             style = T.sub
         )
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("অটো বদল (প্রতি ৩০ মিনিটে)", style = T.body, modifier = Modifier.weight(1f))
+            Text("অটো নতুন সাজানো (প্রতি ৩০ মিনিটে)", style = T.body, modifier = Modifier.weight(1f))
             SbSwitch(auto) {
                 auto = it
                 StudyWidget.setAuto(ctx, it)

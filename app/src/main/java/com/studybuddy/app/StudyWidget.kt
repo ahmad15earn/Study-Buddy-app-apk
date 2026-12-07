@@ -7,19 +7,20 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.SystemClock
 import android.widget.RemoteViews
 
 /**
- * হোম স্ক্রিন উইজেট। RemoteViews-এ শুধু সাধারণ লেখা যায়, তাই সূত্র সাধারণ রূপে দেখায়।
- * অটো বদল অ্যালার্ম দিয়ে হয়; Android ন্যূনতম ~৩০ মিনিট পর্যন্ত ঢিলা রাখতে পারে।
+ * ফ্ল্যাশকার্ড স্ট্যাক উইজেট: র‍্যান্ডম সাজানো কার্ড, টান দিলে পরের কার্ড, ট্যাপ করলে প্রশ্ন ↔ উত্তর।
+ * Android উইজেটে (RemoteViews) নিজের ইচ্ছামতো বাম-ডান সোয়াইপ সম্ভব নয়; স্ট্যাক ভিউর টান সিস্টেম নিয়ন্ত্রণ করে।
+ * পুরো বাম-ডান টিন্ডার সোয়াইপ আছে অ্যাপের ভেতরে (শেখা → কার্ড)।
  */
 class StudyWidget : AppWidgetProvider() {
 
     companion object {
-        const val ACT_NEXT = "com.studybuddy.app.W_NEXT"
-        const val ACT_PREV = "com.studybuddy.app.W_PREV"
-        const val ACT_REVEAL = "com.studybuddy.app.W_REVEAL"
+        const val ACT_FLIP = "com.studybuddy.app.W_FLIP"
+        const val ACT_SHUFFLE = "com.studybuddy.app.W_SHUFFLE"
         const val ACT_AUTO = "com.studybuddy.app.W_AUTO"
         private const val ALARM_CODE = 77
 
@@ -30,6 +31,12 @@ class StudyWidget : AppWidgetProvider() {
         fun setAuto(c: Context, v: Boolean) {
             p(c).edit().putBoolean("auto", v).apply()
         }
+
+        /** র‍্যান্ডম সাজানো কার্ড; seed বদলালে নতুন ক্রম। */
+        fun deck(c: Context): List<Question> =
+            LearnStore.all(c).shuffled(java.util.Random(p(c).getLong("seed", 7L)))
+
+        fun flippedId(c: Context): Long = p(c).getLong("flip_id", -1L)
 
         fun refreshAll(c: Context) {
             val mgr = AppWidgetManager.getInstance(c)
@@ -46,25 +53,30 @@ class StudyWidget : AppWidgetProvider() {
 
         private fun render(c: Context, mgr: AppWidgetManager, id: Int) {
             val views = RemoteViews(c.packageName, R.layout.widget_study)
-            val list = LearnStore.all(c)
-            if (list.isEmpty()) {
-                views.setTextViewText(R.id.w_subject, "StudyBuddy")
-                views.setTextViewText(R.id.w_question, "অ্যাপে গিয়ে প্রশ্ন যোগ করো")
-                views.setTextViewText(R.id.w_answer, "")
-                views.setTextViewText(R.id.w_reveal, "—")
-            } else {
-                val idx = p(c).getInt("idx", 0).mod(list.size)
-                val item = list[idx]
-                val rev = p(c).getBoolean("rev", false)
-                views.setTextViewText(R.id.w_subject, "${item.subject} · ${idx + 1}/${list.size}")
-                views.setTextViewText(R.id.w_question, Latex.plain(item.q))
-                views.setTextViewText(R.id.w_answer, if (rev) Latex.plain(item.a) else "উত্তর লুকানো")
-                views.setTextViewText(R.id.w_reveal, if (rev) "লুকাও" else "দেখাও")
-            }
-            views.setOnClickPendingIntent(R.id.w_prev, broadcast(c, ACT_PREV, 1))
-            views.setOnClickPendingIntent(R.id.w_next, broadcast(c, ACT_NEXT, 2))
-            views.setOnClickPendingIntent(R.id.w_reveal, broadcast(c, ACT_REVEAL, 3))
+
+            val svc = Intent(c, CardService::class.java)
+            svc.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            svc.data = Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME))
+            views.setRemoteAdapter(R.id.w_stack, svc)
+            views.setEmptyView(R.id.w_stack, R.id.w_empty)
+
+            val flipTemplate = PendingIntent.getBroadcast(
+                c, 9,
+                Intent(c, StudyWidget::class.java).setAction(ACT_FLIP),
+                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            views.setPendingIntentTemplate(R.id.w_stack, flipTemplate)
+
+            views.setOnClickPendingIntent(R.id.w_shuffle, broadcast(c, ACT_SHUFFLE, 4))
+            views.setOnClickPendingIntent(
+                R.id.w_open,
+                PendingIntent.getActivity(
+                    c, 5, Intent(c, MainActivity::class.java),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                )
+            )
             mgr.updateAppWidget(id, views)
+            mgr.notifyAppWidgetViewDataChanged(id, R.id.w_stack)
         }
 
         private fun autoAlarm(c: Context): PendingIntent =
@@ -105,12 +117,14 @@ class StudyWidget : AppWidgetProvider() {
     override fun onReceive(c: Context, intent: Intent) {
         super.onReceive(c, intent)
         val pr = p(c)
-        val idx = pr.getInt("idx", 0)
         when (intent.action) {
-            ACT_NEXT -> pr.edit().putInt("idx", idx + 1).putBoolean("rev", false).apply()
-            ACT_PREV -> pr.edit().putInt("idx", idx - 1).putBoolean("rev", false).apply()
-            ACT_REVEAL -> pr.edit().putBoolean("rev", !pr.getBoolean("rev", false)).apply()
-            ACT_AUTO -> if (autoEnabled(c)) pr.edit().putInt("idx", idx + 1).putBoolean("rev", false).apply()
+            ACT_FLIP -> {
+                val id = intent.getLongExtra("qid", -1L)
+                val cur = pr.getLong("flip_id", -1L)
+                pr.edit().putLong("flip_id", if (cur == id) -1L else id).apply()
+            }
+            ACT_SHUFFLE -> pr.edit().putLong("seed", System.nanoTime()).putLong("flip_id", -1L).apply()
+            ACT_AUTO -> if (autoEnabled(c)) pr.edit().putLong("seed", System.nanoTime()).putLong("flip_id", -1L).apply()
             else -> return
         }
         refreshAll(c)

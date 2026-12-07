@@ -24,6 +24,7 @@ class ChallengeActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         label = labelOf(intent)
+        Fx.play(applicationContext, R.raw.what_bottom_text)
         setContent {
             StudyBuddyTheme {
                 QuotaChallenge(
@@ -32,7 +33,7 @@ class ChallengeActivity : ComponentActivity() {
                         Quota.grant(applicationContext)
                         Toast.makeText(
                             applicationContext,
-                            "আনলক হয়েছে! আরও ${Quota.allowanceMin(applicationContext)} মিনিট।",
+                            Tone.unlock(applicationContext, Quota.allowanceMin(applicationContext)),
                             Toast.LENGTH_LONG
                         ).show()
                         finish()

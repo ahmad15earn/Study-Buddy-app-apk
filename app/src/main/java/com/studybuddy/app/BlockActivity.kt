@@ -32,9 +32,10 @@ class BlockActivity : ComponentActivity() {
         } catch (e: Exception) {
             "এই অ্যাপ"
         }
+        Fx.play(applicationContext, R.raw.punch)
         setContent {
             StudyBuddyTheme {
-                val line = remember { Mascots.block(label) }
+                val line = remember { Mascots.block(applicationContext, label) }
                 Column(
                     Modifier
                         .fillMaxSize()
