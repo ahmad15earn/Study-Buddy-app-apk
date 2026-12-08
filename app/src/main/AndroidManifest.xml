@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <queries>
         <intent>
@@ -40,11 +41,15 @@
             android:excludeFromRecents="true"
             android:launchMode="singleTask" />
 
+        <!-- পপ-আপ: অন্য অ্যাপ না ছেড়েই উত্তর লেখা যায় -->
         <activity
             android:name=".ChallengeActivity"
             android:exported="false"
             android:excludeFromRecents="true"
-            android:launchMode="singleTask" />
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/Theme.StudyBuddy.Popup"
+            android:windowSoftInputMode="adjustResize" />
 
         <service
             android:name=".FocusService"
@@ -79,11 +84,11 @@
         <receiver
             android:name=".StudyWidget"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="প্রশ্ন (StudyBuddy)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.studybuddy.app.W_FLIP" />
-                <action android:name="com.studybuddy.app.W_SHUFFLE" />
+                <action android:name="com.studybuddy.app.W_NEXT" />
+                <action android:name="com.studybuddy.app.W_REVEAL" />
                 <action android:name="com.studybuddy.app.W_AUTO" />
             </intent-filter>
             <meta-data
@@ -91,8 +96,21 @@
                 android:resource="@xml/study_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".TodoWidget"
+            android:exported="true"
+            android:label="করণীয় (StudyBuddy)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.studybuddy.app.T_TOGGLE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/todo_widget_info" />
+        </receiver>
+
         <service
-            android:name=".CardService"
+            android:name=".TodoService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
     </application>

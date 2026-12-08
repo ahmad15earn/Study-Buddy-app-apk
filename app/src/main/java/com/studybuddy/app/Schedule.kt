@@ -254,7 +254,9 @@ fun BlockScreen(vm: AppVm) {
     val ctx = LocalContext.current
     var apps by remember { mutableStateOf<List<AppItem>?>(null) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        apps = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { loadApps(ctx) }
+        apps = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            loadApps(ctx).filter { it.pkg in Store.defaultBlocked }
+        }
     }
     val list = apps
 
@@ -264,20 +266,22 @@ fun BlockScreen(vm: AppVm) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Header("ব্লক ও কোটা", "${vm.blocked.size}টি অ্যাপ নিয়ন্ত্রিত")
+            Header("ব্লক ও কোটা", if (list == null) "খোঁজা হচ্ছে…" else bn(list.size) + "টি সোশ্যাল অ্যাপ নিয়ন্ত্রিত")
         }
-        item {
-            QuotaCard(vm)
-        }
+        item { QuotaCard(vm) }
         item {
             SbCard {
-                Text("সবসময় চালু থাকবে", style = T.title)
-                Text("ফোন কল ও SMS। WhatsApp ডিফল্টে নিয়ন্ত্রিত নয়। যেগুলো অন করবে শুধু সেগুলোই কোটায় পড়বে।", style = T.sub)
+                Text("নিজে থেকেই নিয়ন্ত্রণ", style = T.title)
+                Text(
+                    "শুধু সোশ্যাল মিডিয়া অ্যাপগুলো নিজে থেকে নিয়ন্ত্রিত হয়। ফোন কল, SMS, WhatsApp আর অন্য সব অ্যাপ সবসময় চালু।",
+                    style = T.sub
+                )
             }
         }
-        if (list == null) {
-            item { Text("অ্যাপ তালিকা লোড হচ্ছে…", style = T.sub, modifier = Modifier.padding(8.dp)) }
-        } else {
+        if (list != null && list.isEmpty()) {
+            item { Text("ফোনে কোনো সোশ্যাল মিডিয়া অ্যাপ পাওয়া যায়নি।", style = T.sub, modifier = Modifier.padding(8.dp)) }
+        }
+        if (list != null) {
             items(list, key = { it.pkg }) { app ->
                 val icon = remember(app.pkg) {
                     try {
@@ -298,7 +302,7 @@ fun BlockScreen(vm: AppVm) {
                         }
                         Spacer(Modifier.width(14.dp))
                         Text(app.label, style = T.body, modifier = Modifier.weight(1f), maxLines = 1)
-                        SbSwitch(app.pkg in vm.blocked) { vm.setBlocked(app.pkg, it) }
+                        Chip("নিয়ন্ত্রিত")
                     }
                 }
             }
@@ -324,14 +328,14 @@ private fun QuotaCard(vm: AppVm) {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("আজ ব্যবহৃত", style = T.body, modifier = Modifier.weight(1f))
-            Text("$usedMin / $grantMin মিনিট", style = T.body.copy(color = Orange, fontWeight = FontWeight.SemiBold))
+            Text(bn("$usedMin / $grantMin মিনিট"), style = T.body.copy(color = Orange, fontWeight = FontWeight.SemiBold))
         }
         Spacer(Modifier.height(8.dp))
         ProgressBar(frac)
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("প্রতি সঠিক উত্তরে পাবে", style = T.body, modifier = Modifier.weight(1f))
-            Text("${allow.toInt()} মিনিট", style = T.body.copy(color = Orange, fontWeight = FontWeight.SemiBold))
+            Text(bn("${allow.toInt()} মিনিট"), style = T.body.copy(color = Orange, fontWeight = FontWeight.SemiBold))
         }
         Slider(
             value = allow,

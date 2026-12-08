@@ -51,6 +51,10 @@ class FocusService : Service(), SensorEventListener {
     private var sensing = false
     private var armedAt = 0L
     private var playing = false
+    private var lastMotion = 0L
+    private var alertStartedAt = 0L
+    private var vibeUntil = 0L
+    private var voice: MediaPlayer? = null
     private var player: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private val last = FloatArray(3)
@@ -67,6 +71,19 @@ class FocusService : Service(), SensorEventListener {
         override fun run() {
             check()
             handler.postDelayed(this, 3000)
+        }
+    }
+
+    /** ফোন ৩ সেকেন্ড স্থির থাকলে (বা ৬০ সেকেন্ড পার হলে) অ্যালার্ট থামে। */
+    private val stillCheck = object : Runnable {
+        override fun run() {
+            if (!playing) return
+            val now = System.currentTimeMillis()
+            if (now - lastMotion >= 3000 || now - alertStartedAt >= 60_000) {
+                stopAlert()
+            } else {
+                handler.postDelayed(this, 400)
+            }
         }
     }
 
@@ -114,12 +131,12 @@ class FocusService : Service(), SensorEventListener {
         if (active && !wasActive) {
             armedAt = System.currentTimeMillis() + 10_000
             acquireWake()
-            Fx.play(this, R.raw.among_us_role_reveal)
+            Voice.play(this, Voice.startKey())
             if (!manual) Notifier.mascot(this, MASCOT_ID, Mascots.start(this, title))
         } else if (!active && wasActive) {
             stopAlert()
             releaseWake()
-            Fx.play(this, R.raw.blush_rizz)
+            Voice.play(this, Voice.endKey())
             Notifier.mascot(this, MASCOT_ID, Mascots.done(this))
         }
         if (active) Store.addFocusSeconds(this, 3)
@@ -159,7 +176,11 @@ class FocusService : Service(), SensorEventListener {
         val z = e.values[2]
         if (hasLast) {
             val d = abs(x - last[0]) + abs(y - last[1]) + abs(z - last[2])
-            if (d > threshold()) trigger()
+            if (d > threshold()) {
+                val now = System.currentTimeMillis()
+                if (now >= vibeUntil) lastMotion = now
+                trigger()
+            }
         }
         last[0] = x
         last[1] = y
@@ -179,12 +200,27 @@ class FocusService : Service(), SensorEventListener {
         playing = true
         Store.incAlerts(this)
         Notifier.mascot(this, MASCOT_ID, Mascots.alert(this))
+        val now = System.currentTimeMillis()
+        alertStartedAt = now
+        lastMotion = now
         vibrate()
-        player = AlertSound.player(this, true)
-        handler.postDelayed({ stopAlert() }, 10_000)
+        voice = Voice.play(this, Voice.alertKey(Store.todayAlerts(this))) {
+            if (playing && player == null) player = AlertSound.player(this, true)
+        }
+        handler.postDelayed(stillCheck, 400)
     }
 
     fun stopAlert() {
+        handler.removeCallbacks(stillCheck)
+        try {
+            voice?.stop()
+        } catch (_: Exception) {
+        }
+        try {
+            voice?.release()
+        } catch (_: Exception) {
+        }
+        voice = null
         try {
             player?.stop()
         } catch (_: Exception) {
@@ -211,9 +247,10 @@ class FocusService : Service(), SensorEventListener {
     }
 
     private fun vibrate() {
+        vibeUntil = System.currentTimeMillis() + 1200
         try {
             vibrator().vibrate(
-                VibrationEffect.createWaveform(longArrayOf(0, 500, 250, 500, 250, 500, 250, 500), -1)
+                VibrationEffect.createWaveform(longArrayOf(0, 600), -1)
             )
         } catch (_: Exception) {
         }

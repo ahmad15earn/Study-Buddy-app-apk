@@ -77,10 +77,10 @@ fun StudyBuddyTheme(content: @Composable () -> Unit) {
 
 /** Type scale: big text = tight tracking, small text = slight positive tracking, generous leading for Bangla. */
 object T {
-    val display = TextStyle(fontSize = 34.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp, color = Ink)
-    val title = TextStyle(fontSize = 19.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp, color = Ink)
-    val body = TextStyle(fontSize = 15.sp, lineHeight = 24.sp, color = Ink)
-    val sub = TextStyle(fontSize = 13.sp, lineHeight = 20.sp, color = Sub)
+    val display = TextStyle(fontSize = 25.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp, color = Ink)
+    val title = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp, color = Ink)
+    val body = TextStyle(fontSize = 14.sp, lineHeight = 22.sp, color = Ink)
+    val sub = TextStyle(fontSize = 12.sp, lineHeight = 18.sp, color = Sub)
     val label = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp)
     val timer = TextStyle(
         fontSize = 76.sp, lineHeight = 88.sp, fontWeight = FontWeight.Bold, letterSpacing = (-2).sp,
@@ -227,7 +227,7 @@ fun WeekBars(data: List<Pair<String, Int>>) {
                 label = "bar"
             )
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(38.dp)) {
-                Text(if (v > 0) "$v" else "", style = T.label.copy(color = Sub, fontSize = 10.sp))
+                Text(if (v > 0) bn("$v") else "", style = T.label.copy(color = Sub, fontSize = 10.sp))
                 Spacer(Modifier.height(4.dp))
                 Box(
                     Modifier

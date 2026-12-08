@@ -267,7 +267,14 @@ class AppVm(private val c: Context) {
 fun fmtTime(m: Int): String {
     val h = m / 60
     val mm = m % 60
-    val ap = if (h < 12) "AM" else "PM"
+    val period = when {
+        h < 4 -> "রাত"
+        h < 12 -> "সকাল"
+        h < 15 -> "দুপুর"
+        h < 18 -> "বিকাল"
+        h < 20 -> "সন্ধ্যা"
+        else -> "রাত"
+    }
     val h12 = if (h % 12 == 0) 12 else h % 12
-    return "%d:%02d %s".format(h12, mm, ap)
+    return bn("$period %d:%02d".format(h12, mm))
 }

@@ -22,11 +22,13 @@ object Store {
     private fun p(c: Context) = c.getSharedPreferences("studybuddy", Context.MODE_PRIVATE)
 
     val defaultBlocked: Set<String> = setOf(
-        "com.instagram.android", "com.instagram.lite",
+        "com.instagram.android", "com.instagram.lite", "com.instagram.barcelona",
         "com.facebook.katana", "com.facebook.lite",
         "com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.zhiliaoapp.musically.go",
         "com.twitter.android", "com.twitter.android.lite",
-        "com.google.android.youtube"
+        "com.google.android.youtube",
+        "com.snapchat.android", "com.reddit.frontpage", "com.pinterest", "com.tumblr",
+        "video.like", "com.kwai.video"
     )
 
     // ---- guard / manual session
@@ -80,8 +82,8 @@ object Store {
     }
 
     // ---- blocked apps
-    fun blocked(c: Context): Set<String> =
-        p(c).getStringSet("blocked", null)?.toSet() ?: defaultBlocked
+    /** শুধু সোশ্যাল মিডিয়া, স্বয়ংক্রিয়। ব্যবহারকারী বদলাতে পারে না। */
+    fun blocked(c: Context): Set<String> = defaultBlocked
 
     fun setBlocked(c: Context, set: Set<String>) =
         p(c).edit().putStringSet("blocked", HashSet(set)).apply()
@@ -89,7 +91,8 @@ object Store {
     // ---- motion alert
     fun motionOn(c: Context) = p(c).getBoolean("motion", true)
     fun setMotionOn(c: Context, v: Boolean) = p(c).edit().putBoolean("motion", v).apply()
-    fun sensitivity(c: Context) = p(c).getInt("sens", 85)
+    /** স্থির, বদলানো যায় না */
+    fun sensitivity(c: Context): Int = 90
     fun setSensitivity(c: Context, v: Int) = p(c).edit().putInt("sens", v).apply()
 
     // ---- onboarding
@@ -139,7 +142,7 @@ object Store {
     // ---- sound: mode = default | ringtone | file
     fun soundMode(c: Context) = p(c).getString("sound_mode", "default") ?: "default"
     fun soundValue(c: Context) = p(c).getString("sound_value", "") ?: ""
-    fun soundName(c: Context) = p(c).getString("sound_name", "ডিফল্ট অ্যালার্ম") ?: "ডিফল্ট অ্যালার্ম"
+    fun soundName(c: Context) = p(c).getString("sound_name", "ফোনের ডিফল্ট রিংটোন") ?: "ফোনের ডিফল্ট রিংটোন"
     fun setSound(c: Context, mode: String, value: String, name: String) =
         p(c).edit().putString("sound_mode", mode).putString("sound_value", value)
             .putString("sound_name", name).apply()
@@ -150,9 +153,15 @@ object Store {
             "ringtone" -> if (v.isNotEmpty()) Uri.parse(v) else defaultAlarm()
             "file" -> if (v.isNotEmpty() && File(v).exists()) Uri.fromFile(File(v)) else defaultAlarm()
             "raw" -> if (v.isNotEmpty()) Uri.parse("android.resource://" + c.packageName + "/raw/" + v) else defaultAlarm()
-            else -> defaultAlarm()
+            "alarm" -> defaultAlarm()
+            else -> defaultRingtone()
         }
     }
+
+    private fun defaultRingtone(): Uri =
+        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            ?: defaultAlarm()
 
     private fun defaultAlarm(): Uri =
         RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)

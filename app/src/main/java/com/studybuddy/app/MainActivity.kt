@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Timer
@@ -59,9 +60,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         vm = AppVm(applicationContext)
         lvm = LearnVm(applicationContext)
+        val startTab = intent?.getIntExtra("tab", 0) ?: 0
         setContent {
             StudyBuddyTheme {
-                App(vm, lvm)
+                App(vm, lvm, startTab)
             }
         }
     }
@@ -79,8 +81,8 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun App(vm: AppVm, lvm: LearnVm) {
-    var tab by rememberSaveable { mutableStateOf(0) }
+fun App(vm: AppVm, lvm: LearnVm, startTab: Int = 0) {
+    var tab by rememberSaveable { mutableStateOf(startTab) }
 
     LaunchedEffect(Unit) {
         var n = 0
@@ -102,7 +104,7 @@ fun App(vm: AppVm, lvm: LearnVm) {
 
     Box(Modifier.fillMaxSize().background(Bg)) {
         Crossfade(targetState = tab, animationSpec = tween(220), label = "tabs") { t ->
-            if (t == 2) {
+            if (t == 3) {
                 BlockScreen(vm)
             } else {
                 Column(
@@ -115,7 +117,8 @@ fun App(vm: AppVm, lvm: LearnVm) {
                     when (t) {
                         0 -> FocusScreen(vm)
                         1 -> ScheduleScreen(vm)
-                        3 -> AlertScreen(vm)
+                        2 -> TodoScreen(vm)
+                        4 -> AlertScreen(vm)
                         else -> LearnScreen(lvm)
                     }
                 }
@@ -130,6 +133,7 @@ fun NavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier
     val items: List<Pair<String, ImageVector>> = listOf(
         "ফোকাস" to Icons.Rounded.Timer,
         "রুটিন" to Icons.Rounded.CalendarMonth,
+        "করণীয়" to Icons.Rounded.CheckCircle,
         "ব্লক" to Icons.Rounded.Block,
         "অ্যালার্ট" to Icons.Rounded.NotificationsActive,
         "শেখা" to Icons.Rounded.School
@@ -141,7 +145,7 @@ fun NavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier
         shadowElevation = 14.dp,
         border = BorderStroke(1.dp, Line)
     ) {
-        Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
             items.forEachIndexed { i, item ->
                 val sel = i == selected
                 val bg by animateColorAsState(
@@ -155,15 +159,15 @@ fun NavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier
                 Column(
                     Modifier
                         .pressable { onSelect(i) }
-                        .clip(RoundedCornerShape(26.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .background(bg)
-                        .width(62.dp)
-                        .padding(vertical = 10.dp),
+                        .width(54.dp)
+                        .padding(vertical = 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(item.second, contentDescription = item.first, tint = tint, modifier = Modifier.size(24.dp))
+                    Icon(item.second, contentDescription = item.first, tint = tint, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.height(2.dp))
-                    Text(item.first, style = T.label.copy(color = tint, fontSize = 11.sp))
+                    Text(item.first, maxLines = 1, style = T.label.copy(color = tint, fontSize = 10.sp))
                 }
             }
         }

@@ -3,6 +3,16 @@ package com.studybuddy.app
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.runtime.LaunchedEffect
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -133,12 +143,11 @@ private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> U
 fun LearnScreen(lvm: LearnVm) {
     var sub by remember { mutableStateOf(0) }
     Header("শেখা", "প্রশ্ন বানাও, অনুশীলন করো, অগ্রগতি দেখো")
-    Segmented(listOf("প্রশ্ন", "কার্ড", "অনুশীলন", "ড্যাশবোর্ড"), sub) { sub = it }
+    Segmented(listOf("প্রশ্ন", "অনুশীলন", "ড্যাশবোর্ড"), sub) { sub = it }
     Spacer(Modifier.height(14.dp))
     when (sub) {
         0 -> QuestionsPart(lvm)
-        1 -> FlashPart(lvm)
-        2 -> PracticePart(lvm)
+        1 -> PracticePart(lvm)
         else -> DashboardPart(lvm)
     }
 }
@@ -158,42 +167,78 @@ private fun QuestionsPart(lvm: LearnVm) {
     Spacer(Modifier.height(8.dp))
     Pill("বিষয় সম্পাদনা", modifier = Modifier.fillMaxWidth(), filled = false) { subjOpen = true }
     Spacer(Modifier.height(12.dp))
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Pill("সব", filled = filter == null) { filter = null }
-        lvm.subjects.forEach { s -> Pill(s, filled = filter == s) { filter = s } }
-    }
-    Spacer(Modifier.height(12.dp))
     FieldBox("খুঁজুন (প্রশ্ন বা উত্তরে)", query) { query = it }
-    Spacer(Modifier.height(8.dp))
-    Pill(
-        if (weakFirst) "দুর্বল প্রশ্ন আগে ✓" else "দুর্বল প্রশ্ন আগে দেখাও",
-        modifier = Modifier.fillMaxWidth(),
-        filled = weakFirst
-    ) { weakFirst = !weakFirst }
     Spacer(Modifier.height(14.dp))
 
-    val shown = lvm.questions
-        .filter { filter == null || it.subject == filter }
-        .filter { query.isBlank() || it.q.contains(query, ignoreCase = true) || it.a.contains(query, ignoreCase = true) }
-        .let { list -> if (weakFirst) list.sortedBy { if (it.attempts == 0) 101 else it.mastery() } else list }
-    if (shown.isEmpty()) {
-        SbCard {
-            Text(if (lvm.questions.isEmpty()) "এখনো কোনো প্রশ্ন নেই" else "এই বিষয়ে প্রশ্ন নেই", style = T.title)
-            Text("নতুন প্রশ্ন যোগ করো। উত্তর, সংকেত আর সূত্রও লিখতে পারবে।", style = T.sub)
+    val f = filter
+    if (f == null && query.isBlank()) {
+        // প্রতিটি বিষয়ের আলাদা ঘর: ফিজিক্সের প্রশ্ন শুধু ফিজিক্সে, সংখ্যাসহ
+        if (lvm.subjects.isEmpty()) {
+            SbCard {
+                Text("এখনো কোনো বিষয় নেই", style = T.title)
+                Text("'বিষয় সম্পাদনা' থেকে একটা বিষয় যোগ করো।", style = T.sub)
+            }
         }
-    }
-    shown.forEach { q ->
-        QuestionCard(q) { detail = q }
+        lvm.subjects.forEach { s ->
+            val list = lvm.questions.filter { it.subject == s }
+            val att = list.filter { it.attempts > 0 }
+            val avg = if (att.isEmpty()) 0 else att.map { it.mastery() }.average().toInt()
+            SbCard(Modifier.pressable { filter = s }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(s, style = T.title)
+                        Text(
+                            bn(list.size) + "টি প্রশ্ন · আয়ত্তে " + bn(list.count { it.isMastered() }) + "টি",
+                            style = T.sub
+                        )
+                    }
+                    Text(bn(avg) + "%", style = T.title.copy(color = Orange))
+                }
+                Spacer(Modifier.height(8.dp))
+                ProgressBar(avg / 100f)
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        Text("মোট " + bn(lvm.questions.size) + "টি প্রশ্ন", style = T.sub)
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Pill("← সব বিষয়", filled = false) {
+                filter = null
+                query = ""
+            }
+            if (f != null) {
+                Text(f + " · " + bn(lvm.questions.count { it.subject == f }) + "টি", style = T.title)
+            }
+        }
         Spacer(Modifier.height(10.dp))
+        Pill(
+            if (weakFirst) "দুর্বল প্রশ্ন আগে ✓" else "দুর্বল প্রশ্ন আগে দেখাও",
+            modifier = Modifier.fillMaxWidth(),
+            filled = weakFirst
+        ) { weakFirst = !weakFirst }
+        Spacer(Modifier.height(12.dp))
+
+        val shown = lvm.questions
+            .filter { f == null || it.subject == f }
+            .filter { query.isBlank() || it.q.contains(query, ignoreCase = true) || it.a.contains(query, ignoreCase = true) }
+            .let { list -> if (weakFirst) list.sortedBy { if (it.attempts == 0) 101 else it.mastery() } else list }
+        if (shown.isEmpty()) {
+            SbCard {
+                Text("কোনো প্রশ্ন নেই", style = T.title)
+                Text("নতুন প্রশ্ন যোগ করো। উত্তর, সংকেত আর সূত্রও লিখতে পারবে।", style = T.sub)
+            }
+        }
+        shown.forEach { q ->
+            QuestionCard(q) { detail = q }
+            Spacer(Modifier.height(10.dp))
+        }
     }
 
     if (creating) {
         QuestionEditor(
             initial = null,
             subjects = lvm.subjects,
+            defaultSubject = filter,
             onDismiss = { creating = false },
             onSave = { s, qq, aa, hh ->
                 LearnStore.addQuestion(ctx, s, qq, aa, hh)
@@ -207,6 +252,7 @@ private fun QuestionsPart(lvm: LearnVm) {
         QuestionEditor(
             initial = e,
             subjects = lvm.subjects,
+            defaultSubject = null,
             onDismiss = { editing = null },
             onSave = { s, qq, aa, hh ->
                 LearnStore.updateQuestion(ctx, e.copy(subject = s, q = qq.trim(), a = aa.trim(), hint = hh.trim()))
@@ -251,7 +297,7 @@ private fun QuestionCard(q: Question, onClick: () -> Unit) {
 private fun MasteryLine(q: Question) {
     Text(
         if (q.attempts == 0) "এখনো চর্চা হয়নি"
-        else "আয়ত্ত ${q.mastery()}% · ঠিক ${q.correct} · ভুল ${q.wrong} · সংকেত ${q.hints}",
+        else bn("আয়ত্ত ${q.mastery()}% · ঠিক ${q.correct} · ভুল ${q.wrong} · সংকেত ${q.hints}"),
         style = T.label.copy(color = Sub)
     )
     Spacer(Modifier.height(6.dp))
@@ -276,11 +322,12 @@ private fun FieldBox(label: String, value: String, onChange: (String) -> Unit) {
 private fun QuestionEditor(
     initial: Question?,
     subjects: List<String>,
+    defaultSubject: String?,
     onDismiss: () -> Unit,
     onSave: (String, String, String, String) -> Unit,
     onDelete: (() -> Unit)?
 ) {
-    var subject by remember { mutableStateOf(initial?.subject ?: subjects.firstOrNull() ?: "") }
+    var subject by remember { mutableStateOf(initial?.subject ?: defaultSubject ?: subjects.firstOrNull() ?: "") }
     var q by remember { mutableStateOf(initial?.q ?: "") }
     var a by remember { mutableStateOf(initial?.a ?: "") }
     var hint by remember { mutableStateOf(initial?.hint ?: "") }
@@ -368,11 +415,11 @@ private fun QuestionDetail(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Formula(q.q, T.title)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatTile("${q.correct}", "ঠিক", Modifier.weight(1f))
-                    StatTile("${q.wrong}", "ভুল", Modifier.weight(1f))
-                    StatTile("${q.hints}", "সংকেত", Modifier.weight(1f))
+                    StatTile(bn(q.correct), "ঠিক", Modifier.weight(1f))
+                    StatTile(bn(q.wrong), "ভুল", Modifier.weight(1f))
+                    StatTile(bn(q.hints), "সংকেত", Modifier.weight(1f))
                 }
-                Text("আয়ত্ত ${q.mastery()}% · ${statusOf(q)}", style = T.body.copy(fontWeight = FontWeight.SemiBold))
+                Text(bn("আয়ত্ত ${q.mastery()}%") + " · " + statusOf(q), style = T.body.copy(fontWeight = FontWeight.SemiBold))
                 ProgressBar(q.mastery() / 100f)
                 if (q.hint.isNotBlank()) {
                     Text("সংকেত", style = T.label.copy(color = Sub))
@@ -447,7 +494,7 @@ private fun SubjectManager(lvm: LearnVm, onDismiss: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(s, style = T.title.copy(fontSize = 16.sp))
-                            Text("$n টি প্রশ্ন", style = T.sub)
+                            Text(bn("$n টি প্রশ্ন"), style = T.sub)
                         }
                         Text(
                             "নাম বদলাও",
@@ -668,48 +715,64 @@ fun ChallengeCard(q: Question, nextLabel: String, onNext: () -> Unit) {
 fun QuotaChallenge(app: String, onSolved: () -> Unit, onExit: () -> Unit) {
     val ctx = LocalContext.current
     var pick by remember { mutableStateOf(LearnStore.pickChallenge(ctx, null, null)) }
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Cream)
-            .systemBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    Box(
+        Modifier.fillMaxSize().background(Color(0xB3000000)),
+        contentAlignment = Alignment.Center
     ) {
-        Mascot(R.drawable.mascot_pray, 160.dp)
-        Text(
-            Tone.quotaTitle(ctx, app),
-            style = T.display.copy(fontSize = 26.sp, lineHeight = 34.sp),
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            Tone.quotaIntro(ctx, Quota.allowanceMin(ctx)),
-            style = T.body.copy(color = Sub),
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(18.dp))
-        val q = pick
-        if (q == null) {
-            SbCard {
-                Text("এখনো কোনো প্রশ্ন নেই", style = T.title)
-                Text("StudyBuddy অ্যাপে গিয়ে প্রশ্ন যোগ করো। তারপর এখানে উত্তর দিয়ে আনলক করতে পারবে।", style = T.sub)
-            }
-            Spacer(Modifier.height(14.dp))
-            SbButton("বের হও", filled = false) { onExit() }
-        } else {
-            ChallengeCard(q, "আনলক করো") { onSolved() }
-            Spacer(Modifier.height(12.dp))
-            SbButton("অন্য প্রশ্ন", filled = false) {
-                pick = LearnStore.pickChallenge(ctx, null, q.id)
+        AnimatedVisibility(
+            visible = shown,
+            enter = fadeIn(tween(180)) +
+                scaleIn(initialScale = 0.8f, animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow)) +
+                slideInVertically(initialOffsetY = { it / 5 }, animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .systemBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Mascot(R.drawable.mascot_pray, 96.dp)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    Tone.quotaTitle(ctx, app),
+                    style = T.title.copy(color = Color.White, fontSize = 20.sp),
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    Tone.quotaIntro(ctx, Quota.allowanceMin(ctx)),
+                    style = T.sub.copy(color = Color(0xFFFFE8DA)),
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(14.dp))
+                val q = pick
+                if (q == null) {
+                    SbCard {
+                        Text("এখনো কোনো প্রশ্ন নেই", style = T.title)
+                        Text("StudyBuddy অ্যাপে গিয়ে প্রশ্ন যোগ করো। তারপর এখানে উত্তর দিয়ে আনলক করতে পারবে।", style = T.sub)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Pill("ঠিক আছে", modifier = Modifier.fillMaxWidth(), filled = false) { onExit() }
+                } else {
+                    ChallengeCard(q, "আনলক করো") { onSolved() }
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Pill("অন্য প্রশ্ন", modifier = Modifier.weight(1f), filled = false) {
+                            pick = LearnStore.pickChallenge(ctx, null, q.id)
+                        }
+                        Pill("পরে", modifier = Modifier.weight(1f), filled = false) { onExit() }
+                    }
+                }
             }
         }
     }
 }
-
-// ───────────── ড্যাশবোর্ড
 
 @Composable
 private fun DashboardPart(lvm: LearnVm) {
@@ -725,15 +788,15 @@ private fun DashboardPart(lvm: LearnVm) {
     var importOpen by remember { mutableStateOf(false) }
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatTile("${qs.size}", "মোট প্রশ্ন", Modifier.weight(1f))
-        StatTile("$totalCorrect", "সঠিক উত্তর", Modifier.weight(1f))
-        StatTile("$totalWrong", "ভুল উত্তর", Modifier.weight(1f))
+        StatTile(bn(qs.size), "মোট প্রশ্ন", Modifier.weight(1f))
+        StatTile(bn(totalCorrect), "সঠিক উত্তর", Modifier.weight(1f))
+        StatTile(bn(totalWrong), "ভুল উত্তর", Modifier.weight(1f))
     }
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatTile("$avg%", "গড় আয়ত্ত", Modifier.weight(1f))
-        StatTile("$totalHints", "সংকেত নেওয়া", Modifier.weight(1f))
-        StatTile("${qs.count { it.isMastered() }}", "আয়ত্তে", Modifier.weight(1f))
+        StatTile(bn(avg) + "%", "গড় আয়ত্ত", Modifier.weight(1f))
+        StatTile(bn(totalHints), "সংকেত নেওয়া", Modifier.weight(1f))
+        StatTile(bn(qs.count { it.isMastered() }), "আয়ত্তে", Modifier.weight(1f))
     }
     Spacer(Modifier.height(14.dp))
 
@@ -747,7 +810,7 @@ private fun DashboardPart(lvm: LearnVm) {
             val m = if (att.isEmpty()) 0 else att.map { it.mastery() }.average().toInt()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(s, style = T.body, modifier = Modifier.weight(1f))
-                Text("${list.size} প্রশ্ন · গড় $m%", style = T.label.copy(color = Sub))
+                Text(bn("${list.size} প্রশ্ন · গড় $m%"), style = T.label.copy(color = Sub))
             }
             Spacer(Modifier.height(6.dp))
             ProgressBar(m / 100f)
@@ -799,6 +862,12 @@ private fun DashboardPart(lvm: LearnVm) {
                 cm.setPrimaryClip(ClipData.newPlainText("StudyBuddy", LearnStore.exportJson(ctx)))
                 Toast.makeText(ctx, "${qs.size}টি প্রশ্ন ক্লিপবোর্ডে কপি হয়েছে", Toast.LENGTH_SHORT).show()
             }
+            Pill("শেয়ার", modifier = Modifier.weight(1f), filled = false) {
+                val send = Intent(Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, LearnStore.exportJson(ctx))
+                ctx.startActivity(Intent.createChooser(send, "ব্যাকআপ পাঠাও").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
             Pill("পেস্ট করে আনো", modifier = Modifier.weight(1f), filled = false) { importOpen = true }
         }
     }
@@ -827,7 +896,7 @@ private fun QuestionRow(q: Question, onClick: () -> Unit) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(Latex.plain(q.q), style = T.body, maxLines = 2)
-            Text("${q.subject} · ${q.mastery()}%", style = T.label.copy(color = Sub))
+            Text(q.subject + " · " + bn("${q.mastery()}%"), style = T.label.copy(color = Sub))
         }
     }
 }

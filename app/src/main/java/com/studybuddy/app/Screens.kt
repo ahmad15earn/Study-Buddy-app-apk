@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.IntentCompat
@@ -86,8 +87,8 @@ fun Header(title: String, subtitle: String, logo: Boolean = false, onHelp: (() -
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, style = T.display)
-            Text(subtitle, style = T.sub)
+            Text(title, style = T.display, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = T.sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (onHelp != null) {
             Box(
@@ -116,13 +117,15 @@ fun FocusScreen(vm: AppVm) {
 
     Header("StudyBuddy", "কম রিলস, বেশি শেখা।", logo = true, onHelp = { vm.showTutorial() })
 
-    if (!vm.a11y || !vm.overlay || !vm.notif) {
+    val battOk = remember(vm.now / 10000) { Perms.battery(ctx) }
+    if (!vm.a11y || !vm.overlay || !vm.notif || !battOk) {
         SbCard {
             Text("একটু সেটআপ বাকি", style = T.title)
             Text("অ্যাপ ব্লক ও মাসকট পপ-আপের জন্য এই অনুমতিগুলো লাগবে।", style = T.sub)
             Spacer(Modifier.height(10.dp))
             PermRow("অ্যাপ ব্লক (Accessibility)", vm.a11y) { Perms.openAccessibility(ctx) }
-            PermRow("অন্য অ্যাপের ওপর মাসকট দেখানো", vm.overlay) { Perms.openOverlay(ctx) }
+            PermRow("অন্য অ্যাপের ওপর পপ-আপ দেখানো", vm.overlay) { Perms.openOverlay(ctx) }
+            PermRow("ব্যাটারি সীমাহীন (ব্যাকগ্রাউন্ডে চালু রাখতে)", battOk) { Perms.openBattery(ctx) }
             if (Build.VERSION.SDK_INT >= 33) {
                 PermRow("নোটিফিকেশন", vm.notif) { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
             }
@@ -172,7 +175,7 @@ fun FocusScreen(vm: AppVm) {
                                 .background(bg)
                                 .padding(horizontal = 18.dp, vertical = 9.dp)
                         ) {
-                            Text("$m মি.", style = T.label.copy(fontSize = 13.sp, color = if (sel) Color.White else Orange))
+                            Text(bn("$m মি."), style = T.label.copy(fontSize = 13.sp, color = if (sel) Color.White else Orange))
                         }
                     }
                 }
@@ -186,9 +189,9 @@ fun FocusScreen(vm: AppVm) {
 
     Spacer(Modifier.height(14.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatTile("${vm.todayMin} মি.", "আজ ফোকাস", Modifier.weight(1f))
-        StatTile("${vm.todayBlocks}", "অ্যাপ আটকানো", Modifier.weight(1f))
-        StatTile("${vm.todayAlerts}", "অ্যালার্ট", Modifier.weight(1f))
+        StatTile(bn("${vm.todayMin} মি."), "আজ ফোকাস", Modifier.weight(1f))
+        StatTile(bn(vm.todayBlocks), "অ্যাপ আটকানো", Modifier.weight(1f))
+        StatTile(bn(vm.todayAlerts), "অ্যালার্ট", Modifier.weight(1f))
     }
 
     Spacer(Modifier.height(14.dp))
@@ -243,14 +246,6 @@ fun PermRow(label: String, ok: Boolean, onClick: () -> Unit) {
 @Composable
 fun AlertScreen(vm: AppVm) {
     val ctx = LocalContext.current
-
-    val ringtoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        val data = r.data
-        if (data != null) {
-            val uri = IntentCompat.getParcelableExtra(data, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
-            if (uri != null) vm.useRingtone(uri)
-        }
-    }
     val uploadLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) vm.useUpload(uri)
     }
@@ -265,40 +260,19 @@ fun AlertScreen(vm: AppVm) {
     }
 
     Header("মোশন অ্যালার্ট", "ফোন ধরলেই সতর্ক করবে")
-    ToneCard()
-    Spacer(Modifier.height(14.dp))
 
     SbCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("ফোন ধরলে অ্যালার্ট", style = T.title)
-                Text("ফোকাসের সময় নড়াচড়া বা স্ক্রিন অন হলে ভাইব্রেশন + সাউন্ড বাজবে।", style = T.sub)
+                Text(
+                    "ফোকাসের সময় ফোন তুললে বা নড়ালে ভয়েস, সাউন্ড আর ভাইব্রেশন। ফোন আবার স্থির রাখলে ৩ সেকেন্ড পরে থামে।",
+                    style = T.sub
+                )
             }
             Spacer(Modifier.width(12.dp))
             SbSwitch(vm.motionOn) { vm.setMotion(it) }
         }
-        Spacer(Modifier.height(14.dp))
-        Row {
-            Text("সংবেদনশীলতা", style = T.body, modifier = Modifier.weight(1f))
-            Text(
-                when {
-                    vm.sensitivity >= 85 -> "সর্বোচ্চ"
-                    vm.sensitivity >= 60 -> "বেশি"
-                    vm.sensitivity >= 30 -> "মাঝারি"
-                    else -> "কম"
-                },
-                style = T.body.copy(color = Orange, fontWeight = FontWeight.SemiBold)
-            )
-        }
-        Slider(
-            value = vm.sensitivity.toFloat(),
-            onValueChange = { vm.setSens(it.toInt()) },
-            valueRange = 0f..100f,
-            colors = SliderDefaults.colors(
-                thumbColor = Orange, activeTrackColor = Orange, inactiveTrackColor = OrangeSoft
-            )
-        )
-        Text("ফোকাস শুরুর ১০ সেকেন্ড পর থেকে সেন্সর কাজ করে — ফোন নামিয়ে রাখার সময় দেবে।", style = T.sub)
     }
 
     Spacer(Modifier.height(14.dp))
@@ -308,26 +282,25 @@ fun AlertScreen(vm: AppVm) {
         Text("এখন: ${vm.soundName}", style = T.body.copy(color = Orange, fontWeight = FontWeight.Medium))
         Spacer(Modifier.height(12.dp))
 
-        SoundOption(Icons.Rounded.MusicNote, "ডিফল্ট অ্যালার্ম", vm.soundMode == "default") { vm.useDefaultSound() }
-        BuiltinSounds.forEach { (key, label) ->
-            SoundOption(Icons.Rounded.MusicNote, label, vm.soundMode == "raw" && vm.soundName == label) {
-                vm.stopPreview()
-                Store.setSound(ctx, "raw", key, label)
-                vm.soundMode = "raw"
-                vm.soundName = label
-            }
+        SoundOption(Icons.Rounded.MusicNote, "ফোনের ডিফল্ট রিংটোন", vm.soundMode == "default") {
+            vm.stopPreview()
+            Store.setSound(ctx, "default", "", "ফোনের ডিফল্ট রিংটোন")
+            vm.soundMode = "default"
+            vm.soundName = "ফোনের ডিফল্ট রিংটোন"
         }
-        SoundOption(Icons.Rounded.MusicNote, "ফোনের রিংটোন থেকে বাছো", vm.soundMode == "ringtone") {
-            val i = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL)
-                .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-            ringtoneLauncher.launch(i)
+        SoundOption(Icons.Rounded.MusicNote, "ফোনের ডিফল্ট অ্যালার্ম", vm.soundMode == "alarm") {
+            vm.stopPreview()
+            Store.setSound(ctx, "alarm", "", "ফোনের ডিফল্ট অ্যালার্ম")
+            vm.soundMode = "alarm"
+            vm.soundName = "ফোনের ডিফল্ট অ্যালার্ম"
         }
-        SoundOption(Icons.Rounded.FileUpload, "নিজের অডিও আপলোড করো", false) { uploadLauncher.launch("audio/*") }
+        SoundOption(Icons.Rounded.FileUpload, "নিজের অডিও আপলোড করো", vm.soundMode == "file" && vm.soundName != "আমার রেকর্ডিং") {
+            uploadLauncher.launch("audio/*")
+        }
         SoundOption(
             if (vm.recording) Icons.Rounded.Stop else Icons.Rounded.Mic,
             if (vm.recording) "রেকর্ড হচ্ছে… থামাতে ট্যাপ করো" else "অ্যাপে রেকর্ড করো (সর্বোচ্চ ১৫ সেকেন্ড)",
-            vm.recording
+            vm.recording || (vm.soundMode == "file" && vm.soundName == "আমার রেকর্ডিং")
         ) {
             if (vm.recording) {
                 vm.stopRecording()

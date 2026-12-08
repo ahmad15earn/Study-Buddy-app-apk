@@ -87,7 +87,8 @@ class BlockerService : AccessibilityService() {
     }
 
     private fun gate(pkg: String) {
-        performGlobalAction(GLOBAL_ACTION_HOME)
+        // পপ-আপ অ্যাপের সামনে ভেসে ওঠে; HOME চাপা হয় না, তাই অ্যাপ ছাড়তে হয় না
+        if (ChallengeActivity.visible) return
         val now = System.currentTimeMillis()
         if (now - lastShown < 3000) return
         lastShown = now

@@ -29,12 +29,12 @@ object Tone {
 
     private fun p(c: Context) = c.getSharedPreferences("tone", Context.MODE_PRIVATE)
 
-    fun mode(c: Context): Int = p(c).getInt("mode", TUMI)
+    fun mode(c: Context): Int = TUMI
     fun setMode(c: Context, v: Int) {
         p(c).edit().putInt("mode", v).apply()
     }
 
-    fun fxOn(c: Context): Boolean = p(c).getBoolean("fx", true)
+    fun fxOn(c: Context): Boolean = true
     fun setFx(c: Context, v: Boolean) {
         p(c).edit().putBoolean("fx", v).apply()
     }

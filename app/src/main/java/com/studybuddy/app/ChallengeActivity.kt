@@ -4,13 +4,18 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** কোটা শেষ হলে সোশ্যাল অ্যাপের বদলে এটা আসে। সঠিক উত্তরে আনলক। */
+/**
+ * কোটা শেষ হলে Instagram/YouTube-এর সামনে ভেসে ওঠা পপ-আপ (স্বচ্ছ উইন্ডো)।
+ * উত্তর এখানেই লেখা যায়, অ্যাপ ছাড়তে হয় না। সঠিক উত্তরে আনলক।
+ * উত্তর না দিয়ে বের হলে হোম স্ক্রিনে যায়।
+ */
 class ChallengeActivity : ComponentActivity() {
 
     companion object {
@@ -25,6 +30,11 @@ class ChallengeActivity : ComponentActivity() {
         enableEdgeToEdge()
         label = labelOf(intent)
         Fx.play(applicationContext, R.raw.what_bottom_text)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                goHome()
+            }
+        })
         setContent {
             StudyBuddyTheme {
                 QuotaChallenge(
@@ -38,7 +48,7 @@ class ChallengeActivity : ComponentActivity() {
                         ).show()
                         finish()
                     },
-                    onExit = { finish() }
+                    onExit = { goHome() }
                 )
             }
         }
@@ -58,6 +68,18 @@ class ChallengeActivity : ComponentActivity() {
     override fun onPause() {
         visible = false
         super.onPause()
+    }
+
+    private fun goHome() {
+        try {
+            startActivity(
+                Intent(Intent.ACTION_MAIN)
+                    .addCategory(Intent.CATEGORY_HOME)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Exception) {
+        }
+        finish()
     }
 
     private fun labelOf(i: Intent): String {

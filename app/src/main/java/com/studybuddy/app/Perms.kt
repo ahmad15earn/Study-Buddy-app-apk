@@ -31,6 +31,18 @@ object Perms {
         )
     }
 
+    fun battery(c: Context): Boolean {
+        val pm = c.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        return pm.isIgnoringBatteryOptimizations(c.packageName)
+    }
+
+    fun openBattery(c: Context) {
+        c.startActivity(
+            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + c.packageName))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
+
     fun openAppInfo(c: Context) {
         c.startActivity(
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.packageName))
