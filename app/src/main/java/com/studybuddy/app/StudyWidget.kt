@@ -30,6 +30,11 @@ class StudyWidget : AppWidgetProvider() {
             p(c).edit().putBoolean("auto", v).apply()
         }
 
+        /** পুরনো CardService.kt GitHub-এ থেকে গেলেও কম্পাইল যেন ফেল না করে। নতুন উইজেট এগুলো ব্যবহার করে না। */
+        fun deck(c: Context): List<Question> = LearnStore.all(c)
+
+        fun flippedId(c: Context): Long = -1L
+
         private fun pickRandom(c: Context, list: List<Question>, exceptId: Long): Question {
             val pool = list.filter { it.id != exceptId }.ifEmpty { list }
             val q = pool.random()

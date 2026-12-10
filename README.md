@@ -64,3 +64,7 @@ Battery optimization-এ StudyBuddy-কে Unrestricted করলে স্ক�
 - **ভয়েস:** ElevenLabs-এর ১৯টা লাইন (pitch ও speed বাড়ানো), সেশন শুরু/শেষ ও ফোন ধরলে বাজে।
 - **ভাষা:** মাসকটের ভাষা স্থির (তুমি; বেশি দুষ্টুমিতে রাগলে তুই)। ব্যবহারকারী বদলাতে পারে না।
 - **অন্যান্য:** ব্যাটারি সীমাহীন-অনুমতির ধাপ, ব্যাকআপ শেয়ার বোতাম।
+
+## v10
+- GitHub-এ থেকে যাওয়া পুরনো `CardService.kt`-এর কারণে বিল্ড ফেল হতো; এখন সামলানো হয়েছে।
+- পরিষ্কার করতে চাইলে repo থেকে এগুলো মুছে ফেলো (জরুরি নয়): `CardService.kt`, `Flash.kt`, `res/layout/widget_card_front.xml`, `res/layout/widget_card_back.xml`, `res/drawable/card_front_bg.xml`, `res/drawable/card_back_bg.xml`।
