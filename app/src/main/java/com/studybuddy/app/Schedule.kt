@@ -30,7 +30,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,7 +55,7 @@ private val dayLabels = mapOf(6 to "শনি", 0 to "রবি", 1 to "সো�
 
 private fun daysSummary(mask: Int): String =
     if (mask == 127) "প্রতিদিন"
-    else dayOrder.filter { mask and (1 shl it) != 0 }.joinToString(" · ") { dayLabels[it] ?: "" }
+    else dayOrder.filter { mask and (1 shl it) != 0 }.joinToString(" · ") { Lang.tr(dayLabels[it] ?: "") }
 
 private fun persist(ctx: Context, vm: AppVm, list: List<Schedule>) {
     Store.saveSchedules(ctx, list)
@@ -78,7 +77,7 @@ fun ScheduleScreen(vm: AppVm) {
     if (vm.schedules.isEmpty()) {
         SbCard {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Mascot(R.drawable.mascot_pray, 120.dp)
+                Mascot(R.drawable.mascot_shrug, 120.dp)
                 Spacer(Modifier.height(8.dp))
                 Text("এখনো কোনো রুটিন নেই", style = T.title)
                 Text("একটা রুটিন বানাও, সময় হলে আমি মনে করিয়ে দেব।", style = T.sub, textAlign = TextAlign.Center)
@@ -138,7 +137,7 @@ fun ScheduleScreen(vm: AppVm) {
     deleting?.let { d ->
         ConfirmDialog(
             title = "রুটিন মুছবে?",
-            text = "\"${d.title}\" রুটিনটি মুছে যাবে।",
+            text = L("\"${d.title}\" রুটিনটি মুছে যাবে।", "\"${d.title}\" will be deleted."),
             confirmLabel = "মুছো",
             onConfirm = {
                 vm.deleteSchedule(d.id)
@@ -266,7 +265,7 @@ fun BlockScreen(vm: AppVm) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Header("ব্লক ও কোটা", if (list == null) "খোঁজা হচ্ছে…" else bn(list.size) + "টি সোশ্যাল অ্যাপ নিয়ন্ত্রিত")
+            Header("ব্লক ও কোটা", if (list == null) "খোঁজা হচ্ছে…" else L(bn(list.size) + "টি সোশ্যাল অ্যাপ নিয়ন্ত্রিত", "${list.size} social apps controlled"))
         }
         item { QuotaCard(vm) }
         item {
@@ -328,14 +327,14 @@ private fun QuotaCard(vm: AppVm) {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("আজ ব্যবহৃত", style = T.body, modifier = Modifier.weight(1f))
-            Text(bn("$usedMin / $grantMin মিনিট"), style = T.body.copy(color = Orange, fontWeight = FontWeight.SemiBold))
+            Text(L(bn("$usedMin / $grantMin মিনিট"), "$usedMin / $grantMin min"), style = T.body.copy(color = Orange, fontWeight = FontWeight.SemiBold))
         }
         Spacer(Modifier.height(8.dp))
         ProgressBar(frac)
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("প্রতি সঠিক উত্তরে পাবে", style = T.body, modifier = Modifier.weight(1f))
-            Text(bn("${allow.toInt()} মিনিট"), style = T.body.copy(color = Orange, fontWeight = FontWeight.SemiBold))
+            Text(L(bn("${allow.toInt()} মিনিট"), "${allow.toInt()} min"), style = T.body.copy(color = Orange, fontWeight = FontWeight.SemiBold))
         }
         Slider(
             value = allow,

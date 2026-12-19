@@ -8,11 +8,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 
 /**
- * প্রশ্নের উইজেট: র‍্যান্ডম প্রশ্ন, "উত্তর দেখো" দিয়ে উত্তর, "পরের" দিয়ে আরেকটা র‍্যান্ডম প্রশ্ন।
+ * প্রশ্নের উইজেট: র‍্যান্ডম প্রশ্ন, "উত্তর দেখো" দিয়ে উত্তর (বড় ও পরিষ্কার), "পরের প্রশ্ন" দিয়ে আরেকটা।
  */
 class StudyWidget : AppWidgetProvider() {
 
@@ -30,7 +31,7 @@ class StudyWidget : AppWidgetProvider() {
             p(c).edit().putBoolean("auto", v).apply()
         }
 
-        /** পুরনো CardService.kt GitHub-এ থেকে গেলেও কম্পাইল যেন ফেল না করে। নতুন উইজেট এগুলো ব্যবহার করে না। */
+        /** পুরনো CardService.kt GitHub-এ থেকে গেলেও কম্পাইল যেন ফেল না করে। */
         fun deck(c: Context): List<Question> = LearnStore.all(c)
 
         fun flippedId(c: Context): Long = -1L
@@ -60,15 +61,32 @@ class StudyWidget : AppWidgetProvider() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
 
+        private fun qSize(len: Int): Float = when {
+            len <= 60 -> 16f
+            len <= 120 -> 15f
+            else -> 13f
+        }
+
+        private fun aSize(len: Int): Float = when {
+            len <= 40 -> 22f
+            len <= 100 -> 19f
+            else -> 16f
+        }
+
         private fun render(c: Context, mgr: AppWidgetManager, id: Int) {
             val views = RemoteViews(c.packageName, R.layout.widget_study)
             val list = LearnStore.all(c)
+            views.setTextViewText(R.id.w_next, "🎲 " + L("পরের প্রশ্ন", "Next question"))
+            views.setTextViewText(R.id.w_anslabel, L("উত্তর", "Answer"))
+
             if (list.isEmpty()) {
                 views.setTextViewText(R.id.w_subject, "StudyBuddy")
-                views.setTextViewText(R.id.w_question, "এখনো কোনো প্রশ্ন নেই। অ্যাপ খুলে প্রশ্ন যোগ করো!")
-                views.setViewVisibility(R.id.w_answer, View.GONE)
                 views.setTextViewText(R.id.w_meta, "")
-                views.setTextViewText(R.id.w_reveal, "অ্যাপ খোলো")
+                views.setTextViewText(R.id.w_question, L("এখনো কোনো প্রশ্ন নেই। অ্যাপ খুলে প্রশ্ন যোগ করো!", "No questions yet. Open the app and add some!"))
+                views.setTextViewTextSize(R.id.w_question, TypedValue.COMPLEX_UNIT_SP, 15f)
+                views.setViewVisibility(R.id.w_ans_box, View.GONE)
+                views.setImageViewResource(R.id.w_mascot, R.drawable.mascot_shrug)
+                views.setTextViewText(R.id.w_reveal, L("অ্যাপ খোলো", "Open app"))
                 views.setOnClickPendingIntent(
                     R.id.w_reveal,
                     PendingIntent.getActivity(
@@ -79,12 +97,23 @@ class StudyWidget : AppWidgetProvider() {
             } else {
                 val q = current(c, list)
                 val rev = p(c).getBoolean("rev", false)
-                views.setViewVisibility(R.id.w_answer, View.VISIBLE)
+                val qText = Latex.plain(q.q)
+                val aText = Latex.plain(q.a)
+                views.setViewVisibility(R.id.w_ans_box, View.VISIBLE)
                 views.setTextViewText(R.id.w_subject, q.subject)
-                views.setTextViewText(R.id.w_question, Latex.plain(q.q))
-                views.setTextViewText(R.id.w_answer, if (rev) Latex.plain(q.a) else "উত্তর ভাবো… তারপর দেখো 👀")
-                views.setTextViewText(R.id.w_meta, "আয়ত্ত " + bn(q.mastery()) + "% · মোট " + bn(list.size) + "টি প্রশ্ন")
-                views.setTextViewText(R.id.w_reveal, if (rev) "লুকাও" else "উত্তর দেখো")
+                views.setTextViewText(R.id.w_meta, L("আয়ত্ত ", "Mastery ") + bn(q.mastery()) + "%")
+                views.setTextViewText(R.id.w_question, qText)
+                views.setTextViewTextSize(R.id.w_question, TypedValue.COMPLEX_UNIT_SP, qSize(qText.length))
+                if (rev) {
+                    views.setTextViewText(R.id.w_answer, aText)
+                    views.setTextViewTextSize(R.id.w_answer, TypedValue.COMPLEX_UNIT_SP, aSize(aText.length))
+                    views.setImageViewResource(R.id.w_mascot, R.drawable.mascot_cool)
+                } else {
+                    views.setTextViewText(R.id.w_answer, L("ভাবো… তারপর উত্তর দেখো 👀", "Think… then reveal the answer 👀"))
+                    views.setTextViewTextSize(R.id.w_answer, TypedValue.COMPLEX_UNIT_SP, 15f)
+                    views.setImageViewResource(R.id.w_mascot, R.drawable.mascot_think)
+                }
+                views.setTextViewText(R.id.w_reveal, if (rev) L("লুকাও", "Hide") else L("উত্তর দেখো", "Show answer"))
                 views.setOnClickPendingIntent(R.id.w_reveal, broadcast(c, ACT_REVEAL, 3))
             }
             views.setOnClickPendingIntent(R.id.w_next, broadcast(c, ACT_NEXT, 2))

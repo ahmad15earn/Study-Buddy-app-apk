@@ -20,9 +20,9 @@ object Notifier {
     fun ensureChannels(c: Context) {
         val nm = c.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CH_GUARD, "StudyBuddy চালু আছে", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CH_GUARD, L("StudyBuddy চালু আছে", "StudyBuddy is running"), NotificationManager.IMPORTANCE_LOW)
         )
-        val alert = NotificationChannel(CH_ALERT, "মাসকট বার্তা", NotificationManager.IMPORTANCE_HIGH)
+        val alert = NotificationChannel(CH_ALERT, L("মাসকট বার্তা", "Mascot messages"), NotificationManager.IMPORTANCE_HIGH)
         alert.enableVibration(false)
         nm.createNotificationChannel(alert)
     }

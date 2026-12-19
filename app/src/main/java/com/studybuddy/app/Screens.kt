@@ -45,7 +45,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -175,7 +174,7 @@ fun FocusScreen(vm: AppVm) {
                                 .background(bg)
                                 .padding(horizontal = 18.dp, vertical = 9.dp)
                         ) {
-                            Text(bn("$m মি."), style = T.label.copy(fontSize = 13.sp, color = if (sel) Color.White else Orange))
+                            Text(L(bn("$m মি."), "$m min"), style = T.label.copy(fontSize = 13.sp, color = if (sel) Color.White else Orange))
                         }
                     }
                 }
@@ -189,7 +188,7 @@ fun FocusScreen(vm: AppVm) {
 
     Spacer(Modifier.height(14.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatTile(bn("${vm.todayMin} মি."), "আজ ফোকাস", Modifier.weight(1f))
+        StatTile(L(bn("${vm.todayMin} মি."), "${vm.todayMin} min"), "আজ ফোকাস", Modifier.weight(1f))
         StatTile(bn(vm.todayBlocks), "অ্যাপ আটকানো", Modifier.weight(1f))
         StatTile(bn(vm.todayAlerts), "অ্যালার্ট", Modifier.weight(1f))
     }
@@ -215,6 +214,8 @@ fun FocusScreen(vm: AppVm) {
         Spacer(Modifier.height(14.dp))
         WeekBars(vm.week)
     }
+    Spacer(Modifier.height(14.dp))
+    LanguageCard()
 }
 
 @Composable
@@ -279,7 +280,7 @@ fun AlertScreen(vm: AppVm) {
     SbCard {
         Text("অ্যালার্টের সাউন্ড", style = T.title)
         Spacer(Modifier.height(4.dp))
-        Text("এখন: ${vm.soundName}", style = T.body.copy(color = Orange, fontWeight = FontWeight.Medium))
+        Text(L("এখন: ", "Now: ") + Lang.tr(vm.soundName), style = T.body.copy(color = Orange, fontWeight = FontWeight.Medium))
         Spacer(Modifier.height(12.dp))
 
         SoundOption(Icons.Rounded.MusicNote, "ফোনের ডিফল্ট রিংটোন", vm.soundMode == "default") {

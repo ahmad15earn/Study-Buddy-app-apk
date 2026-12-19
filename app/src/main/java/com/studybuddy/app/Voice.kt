@@ -30,6 +30,7 @@ object Voice {
         }
     }
 
+    fun quotaKey(): String = listOf("v_quota_01", "v_quota_02", "v_quota_03", "v_quota_04").random()
     fun startKey(): String = listOf("v_start_01", "v_start_02", "v_start_04", "v_start_05").random()
     fun endKey(): String = listOf("v_end_01", "v_end_02", "v_end_04", "v_end_05").random()
 

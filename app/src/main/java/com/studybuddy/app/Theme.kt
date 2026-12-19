@@ -1,7 +1,15 @@
 package com.studybuddy.app
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -34,7 +42,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -105,7 +112,7 @@ fun Modifier.pressable(enabled: Boolean = true, onClick: () -> Unit): Modifier =
 @Composable
 fun SbCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().appear(),
         shape = RoundedCornerShape(28.dp),
         color = Color.White,
         shadowElevation = 2.dp,
@@ -150,22 +157,47 @@ fun SbSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 /** Mascot that springs in when it appears. */
+/** মাসকট: স্প্রিংয়ে পপ করে আসে, তারপর আস্তে ভেসে থাকে। */
 @Composable
-fun Mascot(res: Int, size: Dp, modifier: Modifier = Modifier) {
+fun Mascot(res: Int, size: Dp, modifier: Modifier = Modifier, bob: Boolean = true) {
     val sc = remember(res) { Animatable(0.82f) }
     LaunchedEffect(res) {
         sc.snapTo(0.82f)
         sc.animateTo(1f, spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow))
     }
+    val inf = rememberInfiniteTransition(label = "bob")
+    val y by inf.animateFloat(
+        initialValue = -3f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1700, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bobY"
+    )
+    val dens = LocalDensity.current.density
     Image(
         painter = painterResource(res),
         contentDescription = null,
         modifier = modifier
             .height(size)
-            .scale(sc.value)
+            .graphicsLayer {
+                translationY = if (bob) y * dens else 0f
+                scaleX = sc.value
+                scaleY = sc.value
+            }
     )
 }
 
+/** কার্ড নিচ থেকে নরমভাবে ভেসে ওঠে। */
+fun Modifier.appear(): Modifier = composed {
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { a.animateTo(1f, spring(dampingRatio = 1f, stiffness = Spring.StiffnessLow)) }
+    this.graphicsLayer {
+        alpha = a.value
+        translationY = (1f - a.value) * 40f
+    }
+}
 
 /** Circular progress ring (like the stopwatch reference) with content in the middle. */
 @Composable

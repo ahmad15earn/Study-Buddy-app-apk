@@ -19,6 +19,7 @@
     </queries>
 
     <application
+        android:name=".StudyApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -96,22 +97,6 @@
                 android:resource="@xml/study_widget_info" />
         </receiver>
 
-        <receiver
-            android:name=".TodoWidget"
-            android:exported="true"
-            android:label="করণীয় (StudyBuddy)">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.studybuddy.app.T_TOGGLE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/todo_widget_info" />
-        </receiver>
 
-        <service
-            android:name=".TodoService"
-            android:exported="false"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
     </application>
 </manifest>

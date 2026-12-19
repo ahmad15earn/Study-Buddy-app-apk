@@ -55,6 +55,7 @@ class FocusService : Service(), SensorEventListener {
     private var alertStartedAt = 0L
     private var vibeUntil = 0L
     private var voice: MediaPlayer? = null
+    private var lastCheckin = 0L
     private var player: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private val last = FloatArray(3)
@@ -101,7 +102,7 @@ class FocusService : Service(), SensorEventListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val n = ongoing("পাহারায় আছি")
+        val n = ongoing(L("পাহারায় আছি", "On guard"))
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(ONGOING_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
@@ -126,10 +127,11 @@ class FocusService : Service(), SensorEventListener {
         val active = Store.focusActive(this)
         val manual = Store.manualEnd(this) > System.currentTimeMillis()
         val sch = Store.activeSchedule(this)
-        val title = if (manual) "ফোকাস সেশন" else (sch?.title ?: "")
+        val title = if (manual) L("ফোকাস সেশন", "Focus session") else (sch?.title ?: "")
 
         if (active && !wasActive) {
             armedAt = System.currentTimeMillis() + 10_000
+            lastCheckin = System.currentTimeMillis()
             acquireWake()
             Voice.play(this, Voice.startKey())
             if (!manual) Notifier.mascot(this, MASCOT_ID, Mascots.start(this, title))
@@ -141,12 +143,16 @@ class FocusService : Service(), SensorEventListener {
         }
         if (active) Store.addFocusSeconds(this, 3)
         wasActive = active
+        if (active && !playing && System.currentTimeMillis() - lastCheckin > 20 * 60_000L) {
+            lastCheckin = System.currentTimeMillis()
+            Voice.play(this, "v_checkin_01")
+        }
 
         val shouldSense = active && Store.motionOn(this)
         if (shouldSense && !sensing) startSensing()
         if (!shouldSense && sensing) stopSensing()
 
-        val state = if (active) "$title চলছে" else "পাহারায় আছি"
+        val state = if (active) L("$title চলছে", "$title in progress") else L("পাহারায় আছি", "On guard")
         if (state != lastState) {
             lastState = state
             try {

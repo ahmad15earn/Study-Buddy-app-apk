@@ -4,6 +4,16 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.input.ImeAction
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -33,7 +43,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -188,7 +197,7 @@ private fun QuestionsPart(lvm: LearnVm) {
                     Column(Modifier.weight(1f)) {
                         Text(s, style = T.title)
                         Text(
-                            bn(list.size) + "টি প্রশ্ন · আয়ত্তে " + bn(list.count { it.isMastered() }) + "টি",
+                            L(bn(list.size) + "টি প্রশ্ন · আয়ত্তে " + bn(list.count { it.isMastered() }) + "টি", "${list.size} questions · ${list.count { it.isMastered() }} mastered"),
                             style = T.sub
                         )
                     }
@@ -199,7 +208,7 @@ private fun QuestionsPart(lvm: LearnVm) {
             }
             Spacer(Modifier.height(10.dp))
         }
-        Text("মোট " + bn(lvm.questions.size) + "টি প্রশ্ন", style = T.sub)
+        Text(L("মোট " + bn(lvm.questions.size) + "টি প্রশ্ন", "Total ${lvm.questions.size} questions"), style = T.sub)
     } else {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Pill("← সব বিষয়", filled = false) {
@@ -207,7 +216,7 @@ private fun QuestionsPart(lvm: LearnVm) {
                 query = ""
             }
             if (f != null) {
-                Text(f + " · " + bn(lvm.questions.count { it.subject == f }) + "টি", style = T.title)
+                Text(f + " · " + bn(lvm.questions.count { it.subject == f }) + L("টি", " q"), style = T.title)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -297,7 +306,7 @@ private fun QuestionCard(q: Question, onClick: () -> Unit) {
 private fun MasteryLine(q: Question) {
     Text(
         if (q.attempts == 0) "এখনো চর্চা হয়নি"
-        else bn("আয়ত্ত ${q.mastery()}% · ঠিক ${q.correct} · ভুল ${q.wrong} · সংকেত ${q.hints}"),
+        else L(bn("আয়ত্ত ${q.mastery()}% · ঠিক ${q.correct} · ভুল ${q.wrong} · সংকেত ${q.hints}"), "Mastery ${q.mastery()}% · Right ${q.correct} · Wrong ${q.wrong} · Hints ${q.hints}"),
         style = T.label.copy(color = Sub)
     )
     Spacer(Modifier.height(6.dp))
@@ -419,7 +428,7 @@ private fun QuestionDetail(
                     StatTile(bn(q.wrong), "ভুল", Modifier.weight(1f))
                     StatTile(bn(q.hints), "সংকেত", Modifier.weight(1f))
                 }
-                Text(bn("আয়ত্ত ${q.mastery()}%") + " · " + statusOf(q), style = T.body.copy(fontWeight = FontWeight.SemiBold))
+                Text(L("আয়ত্ত ", "Mastery ") + bn("${q.mastery()}%") + " · " + Lang.tr(statusOf(q)), style = T.body.copy(fontWeight = FontWeight.SemiBold))
                 ProgressBar(q.mastery() / 100f)
                 if (q.hint.isNotBlank()) {
                     Text("সংকেত", style = T.label.copy(color = Sub))
@@ -437,7 +446,7 @@ private fun QuestionDetail(
                     modifier = Modifier.pressable {
                         LearnStore.addQuestion(ctx, q.subject, q.q, q.a, q.hint)
                         onChanged()
-                        Toast.makeText(ctx, "কপি যোগ হয়েছে", Toast.LENGTH_SHORT).show()
+                        toast(ctx, "কপি যোগ হয়েছে")
                     }
                 )
                 Text(
@@ -494,7 +503,7 @@ private fun SubjectManager(lvm: LearnVm, onDismiss: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(s, style = T.title.copy(fontSize = 16.sp))
-                            Text(bn("$n টি প্রশ্ন"), style = T.sub)
+                            Text(L(bn("$n টি প্রশ্ন"), "$n questions"), style = T.sub)
                         }
                         Text(
                             "নাম বদলাও",
@@ -510,7 +519,7 @@ private fun SubjectManager(lvm: LearnVm, onDismiss: () -> Unit) {
                             style = T.label.copy(color = Color(0xFFC62828)),
                             modifier = Modifier.pressable {
                                 if (n == 0) deleting = s
-                                else Toast.makeText(ctx, "আগে এই বিষয়ের প্রশ্ন মুছে ফেলো বা অন্য বিষয়ে সরাও।", Toast.LENGTH_LONG).show()
+                                else toast(ctx, "আগে এই বিষয়ের প্রশ্ন মুছে ফেলো বা অন্য বিষয়ে সরাও।")
                             }
                         )
                     }
@@ -532,7 +541,7 @@ private fun SubjectManager(lvm: LearnVm, onDismiss: () -> Unit) {
                             newName = ""
                             lvm.reload()
                         } else {
-                            Toast.makeText(ctx, "নামটি খালি বা আগে থেকেই আছে।", Toast.LENGTH_SHORT).show()
+                            toast(ctx, "নামটি খালি বা আগে থেকেই আছে।")
                         }
                     }
                 }
@@ -567,7 +576,7 @@ private fun SubjectManager(lvm: LearnVm, onDismiss: () -> Unit) {
                         renaming = null
                         lvm.reload()
                     } else {
-                        Toast.makeText(ctx, "নামটি খালি বা আগে থেকেই আছে।", Toast.LENGTH_SHORT).show()
+                        toast(ctx, "নামটি খালি বা আগে থেকেই আছে।")
                     }
                 }) { Text("সেভ", style = T.title.copy(color = Orange)) }
             },
@@ -580,7 +589,7 @@ private fun SubjectManager(lvm: LearnVm, onDismiss: () -> Unit) {
     deleting?.let { d ->
         ConfirmDialog(
             title = "বিষয় মুছবে?",
-            text = "\"$d\" বিষয়টি মুছে যাবে।",
+            text = L("\"$d\" বিষয়টি মুছে যাবে।", "\"$d\" will be deleted."),
             confirmLabel = "মুছো",
             onConfirm = {
                 if (LearnStore.deleteSubject(ctx, d)) lvm.reload()
@@ -716,10 +725,16 @@ fun QuotaChallenge(app: String, onSolved: () -> Unit, onExit: () -> Unit) {
     val ctx = LocalContext.current
     var pick by remember { mutableStateOf(LearnStore.pickChallenge(ctx, null, null)) }
     var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
+    var mood by remember { mutableStateOf(if (pick == null) R.drawable.mascot_shrug else R.drawable.mascot_scheme) }
+    var celebrate by remember { mutableStateOf(0) }
+    val usage = remember { Quota.state(ctx) }
+    LaunchedEffect(Unit) {
+        shown = true
+        Voice.play(ctx, if (pick == null) "v_empty_01" else Voice.quotaKey())
+    }
 
     Box(
-        Modifier.fillMaxSize().background(Color(0xB3000000)),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xCC2B1305), Color(0xE61C1612)))),
         contentAlignment = Alignment.Center
     ) {
         AnimatedVisibility(
@@ -734,41 +749,208 @@ fun QuotaChallenge(app: String, onSolved: () -> Unit, onExit: () -> Unit) {
                     .imePadding()
                     .systemBarsPadding()
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Mascot(R.drawable.mascot_pray, 96.dp)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    Tone.quotaTitle(ctx, app),
-                    style = T.title.copy(color = Color.White, fontSize = 20.sp),
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    Tone.quotaIntro(ctx, Quota.allowanceMin(ctx)),
-                    style = T.sub.copy(color = Color(0xFFFFE8DA)),
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(14.dp))
-                val q = pick
-                if (q == null) {
-                    SbCard {
-                        Text("এখনো কোনো প্রশ্ন নেই", style = T.title)
-                        Text("StudyBuddy অ্যাপে গিয়ে প্রশ্ন যোগ করো। তারপর এখানে উত্তর দিয়ে আনলক করতে পারবে।", style = T.sub)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Pill("ঠিক আছে", modifier = Modifier.fillMaxWidth(), filled = false) { onExit() }
-                } else {
-                    ChallengeCard(q, "আনলক করো") { onSolved() }
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Pill("অন্য প্রশ্ন", modifier = Modifier.weight(1f), filled = false) {
-                            pick = LearnStore.pickChallenge(ctx, null, q.id)
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 58.dp)
+                            .clip(RoundedCornerShape(34.dp))
+                            .background(Color.White)
+                            .border(1.dp, Color(0x33FF6A1F), RoundedCornerShape(34.dp))
+                            .padding(start = 20.dp, end = 20.dp, top = 64.dp, bottom = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(Tone.quotaTitle(ctx, app), style = T.title.copy(fontSize = 20.sp, lineHeight = 27.sp), textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(4.dp))
+                        Text(Tone.quotaIntro(ctx, Quota.allowanceMin(ctx)), style = T.sub, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(10.dp))
+                        Chip(
+                            L("আজ ব্যবহৃত ", "Used today ") +
+                                bn("${usage.used / 60_000L}/${usage.granted / 60_000L}") +
+                                L(" মিনিট", " min")
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        val q = pick
+                        if (q == null) {
+                            Text("এখনো কোনো প্রশ্ন নেই", style = T.title, textAlign = TextAlign.Center)
+                            Spacer(Modifier.height(4.dp))
+                            Text("StudyBuddy অ্যাপে গিয়ে প্রশ্ন যোগ করো। তারপর এখানে উত্তর দিয়ে আনলক করতে পারবে।", style = T.sub, textAlign = TextAlign.Center)
+                            Spacer(Modifier.height(16.dp))
+                            Pill("ঠিক আছে", modifier = Modifier.fillMaxWidth(), filled = false) { onExit() }
+                        } else {
+                            PopupChallenge(
+                                q = q,
+                                onOutcome = { ok ->
+                                    mood = if (ok) R.drawable.mascot_cool else R.drawable.mascot_facepalm
+                                    if (ok) {
+                                        celebrate++
+                                        Voice.play(ctx, "v_right_01")
+                                    } else {
+                                        Voice.play(ctx, "v_wrong_01")
+                                    }
+                                },
+                                onSolved = onSolved,
+                                onOther = {
+                                    pick = LearnStore.pickChallenge(ctx, null, q.id)
+                                    mood = R.drawable.mascot_think
+                                },
+                                onExit = onExit
+                            )
                         }
-                        Pill("পরে", modifier = Modifier.weight(1f), filled = false) { onExit() }
                     }
+                    Mascot(mood, 118.dp, Modifier.align(Alignment.TopCenter))
                 }
+            }
+        }
+        if (celebrate > 0) Confetti(celebrate)
+    }
+}
+
+@Composable
+private fun GradButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier
+            .pressable(onClick = onClick)
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(Brush.horizontalGradient(listOf(Color(0xFFFF8A3D), Orange))),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, style = T.title.copy(color = Color.White))
+    }
+}
+
+@Composable
+private fun PopupChallenge(
+    q: Question,
+    onOutcome: (Boolean) -> Unit,
+    onSolved: () -> Unit,
+    onOther: () -> Unit,
+    onExit: () -> Unit
+) {
+    val ctx = LocalContext.current
+    var input by remember(q.id) { mutableStateOf("") }
+    var hintOn by remember(q.id) { mutableStateOf(false) }
+    var revealOn by remember(q.id) { mutableStateOf(false) }
+    var hintCounted by remember(q.id) { mutableStateOf(false) }
+    var solved by remember(q.id) { mutableStateOf(false) }
+    var error by remember(q.id) { mutableStateOf<String?>(null) }
+
+    fun countHint() {
+        if (!hintCounted) {
+            hintCounted = true
+            LearnStore.recordHint(ctx, q.id)
+        }
+    }
+
+    fun check() {
+        val ok = Answers.matches(input, q.a)
+        LearnStore.recordAttempt(ctx, q.id, ok)
+        Fx.play(ctx, if (ok) R.raw.ding else R.raw.emotional_damage)
+        onOutcome(ok)
+        if (ok) solved = true else error = Tone.wrong(ctx)
+    }
+
+    Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.clip(RoundedCornerShape(12.dp)).background(OrangeSoft).padding(horizontal = 10.dp, vertical = 4.dp)) {
+            Text(q.subject, style = T.label.copy(color = Orange, fontWeight = FontWeight.SemiBold))
+        }
+        Spacer(Modifier.height(10.dp))
+        Formula(q.q, T.title.copy(fontSize = 19.sp, lineHeight = 28.sp))
+
+        if (hintOn) {
+            Spacer(Modifier.height(10.dp))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFFFFF7E0)).padding(12.dp)) {
+                Text("💡 " + L("সংকেত", "Hint"), style = T.label.copy(color = Sub))
+                Formula(q.hint.ifBlank { L("এই প্রশ্নে সংকেত লেখা নেই", "No hint written for this question") }, T.body)
+            }
+        }
+        if (revealOn) {
+            Spacer(Modifier.height(10.dp))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(OrangeSoft).padding(12.dp)) {
+                Text(L("উত্তর", "Answer"), style = T.label.copy(color = Orange))
+                Formula(q.a, T.title.copy(fontSize = 18.sp, color = Orange, fontWeight = FontWeight.Bold))
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+
+        if (solved) {
+            Text(Tone.right(ctx), style = T.title.copy(color = Color(0xFF2E7D32)))
+            Spacer(Modifier.height(12.dp))
+            GradButton(L("আনলক করো", "Unlock")) { onSolved() }
+        } else {
+            OutlinedTextField(
+                value = input,
+                onValueChange = {
+                    input = it
+                    error = null
+                },
+                label = { Text(L("তোমার উত্তর", "Your answer")) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { check() }),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Orange, focusedLabelColor = Orange, cursorColor = Orange)
+            )
+            error?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, style = T.sub.copy(color = Color(0xFFC62828)))
+            }
+            Spacer(Modifier.height(12.dp))
+            GradButton(L("যাচাই করো", "Check")) { check() }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill(L("সংকেত", "Hint"), modifier = Modifier.weight(1f), filled = false) {
+                    hintOn = true
+                    countHint()
+                }
+                Pill(L("উত্তর দেখাও", "Show answer"), modifier = Modifier.weight(1f), filled = false) {
+                    revealOn = true
+                    countHint()
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill(L("অন্য প্রশ্ন", "Another question"), modifier = Modifier.weight(1f), filled = false) { onOther() }
+                Pill(L("পরে", "Later"), modifier = Modifier.weight(1f), filled = false) { onExit() }
+            }
+        }
+    }
+}
+
+/** সঠিক উত্তরে রঙিন কনফেটি */
+@Composable
+private fun Confetti(trigger: Int) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(trigger) {
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(1100))
+    }
+    val colors = remember { listOf(Color(0xFFFF6A1F), Color(0xFFFFC107), Color(0xFF4CAF50), Color(0xFF42A5F5), Color(0xFFE91E63)) }
+    val seeds = remember(trigger) {
+        List(40) { Triple(kotlin.random.Random.nextFloat(), kotlin.random.Random.nextFloat(), kotlin.random.Random.nextFloat()) }
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        val p = progress.value
+        if (p < 1f) {
+            val cx = size.width / 2f
+            val cy = size.height * 0.34f
+            val ease = 1f - (1f - p) * (1f - p)
+            seeds.forEachIndexed { i, s ->
+                val ang = (-160f + 140f * s.first) * (Math.PI.toFloat() / 180f)
+                val dist = (180f + 420f * s.second) * ease
+                val x = cx + cos(ang) * dist
+                val y = cy + sin(ang) * dist + p * p * 460f
+                drawCircle(
+                    color = colors[i % colors.size].copy(alpha = (1f - p).coerceIn(0f, 1f)),
+                    radius = 6f + s.third * 9f,
+                    center = Offset(x, y)
+                )
             }
         }
     }
@@ -810,7 +992,7 @@ private fun DashboardPart(lvm: LearnVm) {
             val m = if (att.isEmpty()) 0 else att.map { it.mastery() }.average().toInt()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(s, style = T.body, modifier = Modifier.weight(1f))
-                Text(bn("${list.size} প্রশ্ন · গড় $m%"), style = T.label.copy(color = Sub))
+                Text(L(bn("${list.size} প্রশ্ন · গড় $m%"), "${list.size} questions · avg $m%"), style = T.label.copy(color = Sub))
             }
             Spacer(Modifier.height(6.dp))
             ProgressBar(m / 100f)
@@ -835,7 +1017,7 @@ private fun DashboardPart(lvm: LearnVm) {
     SbCard {
         Text("হোম স্ক্রিন উইজেট", style = T.title)
         Text(
-            "ফোনের হোম স্ক্রিনে ফাঁকা জায়গায় চেপে ধরো → Widgets → StudyBuddy যোগ করো। উইজেটে কার্ড টান দিলে পরের (র‍্যান্ডম) কার্ড আসে, ট্যাপ করলে উত্তর দেখা যায়।",
+            "ফোনের হোম স্ক্রিনে ফাঁকা জায়গায় চেপে ধরো → Widgets → StudyBuddy যোগ করো। উইজেটে র‍্যান্ডম প্রশ্ন আসে, 'উত্তর দেখো' চাপলে উত্তর দেখা যায়।",
             style = T.sub
         )
         Spacer(Modifier.height(10.dp))
@@ -860,7 +1042,7 @@ private fun DashboardPart(lvm: LearnVm) {
             Pill("কপি করো", modifier = Modifier.weight(1f)) {
                 val cm = ctx.getSystemService(ClipboardManager::class.java)
                 cm.setPrimaryClip(ClipData.newPlainText("StudyBuddy", LearnStore.exportJson(ctx)))
-                Toast.makeText(ctx, "${qs.size}টি প্রশ্ন ক্লিপবোর্ডে কপি হয়েছে", Toast.LENGTH_SHORT).show()
+                toast(ctx, L("${qs.size}টি প্রশ্ন ক্লিপবোর্ডে কপি হয়েছে", "${qs.size} questions copied to clipboard"))
             }
             Pill("শেয়ার", modifier = Modifier.weight(1f), filled = false) {
                 val send = Intent(Intent.ACTION_SEND)
@@ -936,9 +1118,9 @@ private fun ImportDialog(lvm: LearnVm, onDismiss: () -> Unit) {
             TextButton(onClick = {
                 val n = LearnStore.importJson(ctx, text)
                 if (n < 0) {
-                    Toast.makeText(ctx, "লেখাটা সঠিক ব্যাকআপ নয়।", Toast.LENGTH_LONG).show()
+                    toast(ctx, "লেখাটা সঠিক ব্যাকআপ নয়।")
                 } else {
-                    Toast.makeText(ctx, "${n}টি নতুন প্রশ্ন যোগ হয়েছে।", Toast.LENGTH_LONG).show()
+                    toast(ctx, L("${n}টি নতুন প্রশ্ন যোগ হয়েছে।", "$n new questions added."))
                     lvm.reload()
                     onDismiss()
                 }

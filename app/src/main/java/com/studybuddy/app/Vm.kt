@@ -103,13 +103,13 @@ class AppVm(private val c: Context) {
     }
 
     fun statusLine(): String {
-        Store.activeSchedule(c)?.let { return "এখন চলছে: ${it.title} (${fmtTime(it.endMin)} পর্যন্ত)" }
+        Store.activeSchedule(c)?.let { return L("এখন চলছে: ${it.title} (${fmtTime(it.endMin)} পর্যন্ত)", "Running: ${it.title} (until ${fmtTime(it.endMin)})") }
         val cal = Calendar.getInstance()
         val bit = cal.get(Calendar.DAY_OF_WEEK) - 1
         val m = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
         val next = schedules.filter { it.enabled && (it.days and (1 shl bit)) != 0 && it.startMin > m }
             .minByOrNull { it.startMin }
-        return if (next != null) "পরের রুটিন: ${next.title}, ${fmtTime(next.startMin)}" else "আজ আর কোনো রুটিন নেই"
+        return if (next != null) L("পরের রুটিন: ${next.title}, ${fmtTime(next.startMin)}", "Next routine: ${next.title}, ${fmtTime(next.startMin)}") else L("আজ আর কোনো রুটিন নেই", "No more routines today")
     }
 
     // ---- schedules
@@ -267,6 +267,8 @@ class AppVm(private val c: Context) {
 fun fmtTime(m: Int): String {
     val h = m / 60
     val mm = m % 60
+    val h12 = if (h % 12 == 0) 12 else h % 12
+    if (Lang.isEn) return "%d:%02d %s".format(h12, mm, if (h < 12) "AM" else "PM")
     val period = when {
         h < 4 -> "রাত"
         h < 12 -> "সকাল"
@@ -275,6 +277,5 @@ fun fmtTime(m: Int): String {
         h < 20 -> "সন্ধ্যা"
         else -> "রাত"
     }
-    val h12 = if (h % 12 == 0) 12 else h % 12
     return bn("$period %d:%02d".format(h12, mm))
 }
