@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
@@ -314,12 +315,12 @@ private fun MasteryLine(q: Question) {
 }
 
 @Composable
-private fun FieldBox(label: String, value: String, onChange: (String) -> Unit) {
+private fun FieldBox(label: String, value: String, onFocus: () -> Unit = {}, onChange: (String) -> Unit) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) onFocus() },
         shape = RoundedCornerShape(18.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Orange, focusedLabelColor = Orange, cursorColor = Orange
@@ -341,6 +342,7 @@ private fun QuestionEditor(
     var a by remember { mutableStateOf(initial?.a ?: "") }
     var hint by remember { mutableStateOf(initial?.hint ?: "") }
     var confirmDel by remember { mutableStateOf(false) }
+    var active by remember { mutableStateOf(0) }
     val canSave = subject.isNotBlank() && q.isNotBlank() && a.isNotBlank()
 
     AlertDialog(
@@ -359,17 +361,38 @@ private fun QuestionEditor(
                 ) {
                     subjects.forEach { s -> Pill(s, filled = subject == s) { subject = s } }
                 }
-                FieldBox("প্রশ্ন", q) { q = it }
+                FieldBox("প্রশ্ন", q, onFocus = { active = 0 }) { q = it }
                 if (q.isNotBlank() && Latex.isFormula(q)) {
                     Text("প্রশ্নের পূর্বরূপ", style = T.label.copy(color = Sub))
                     Formula(q, T.body)
                 }
-                FieldBox("উত্তর", a) { a = it }
+                FieldBox("উত্তর", a, onFocus = { active = 1 }) { a = it }
                 if (a.isNotBlank() && Latex.isFormula(a)) {
                     Text("উত্তরের পূর্বরূপ", style = T.label.copy(color = Sub))
                     Formula(a, T.body)
                 }
-                FieldBox("সংকেত (ঐচ্ছিক)", hint) { hint = it }
+                FieldBox("সংকেত (ঐচ্ছিক)", hint, onFocus = { active = 2 }) { hint = it }
+                Text(L("সূত্রের বোতাম (যে ঘরে লিখছ সেখানে যোগ হবে)", "Formula keys (added to the field you're typing in)"), style = T.label.copy(color = Sub))
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        "x²" to "^{2}", "xₙ" to "_{n}", "a/b" to "\\frac{a}{b}", "√" to "\\sqrt{x}",
+                        "π" to "\\pi", "α" to "\\alpha", "θ" to "\\theta", "Δ" to "\\Delta",
+                        "×" to "\\times", "≤" to "\\le", "≥" to "\\ge", "°" to "\\degree", "∞" to "\\infty"
+                    ).forEach { (label, tok) ->
+                        Pill(label, filled = false) {
+                            if (active == 0) {
+                                q += tok
+                            } else if (active == 1) {
+                                a += tok
+                            } else {
+                                hint += tok
+                            }
+                        }
+                    }
+                }
                 Text("সূত্র লিখতে: x^{2}, x_{i}, \\frac{a}{b}, \\sqrt{x}, \\alpha, \\pi", style = T.sub)
                 if (onDelete != null) {
                     Text(
@@ -969,6 +992,19 @@ private fun DashboardPart(lvm: LearnVm) {
     var auto by remember { mutableStateOf(StudyWidget.autoEnabled(ctx)) }
     var importOpen by remember { mutableStateOf(false) }
 
+    val dueNow = qs.count { it.isDue(System.currentTimeMillis()) }
+    SbCard {
+        Text("রিভিউ (স্পেসড রিপিটিশন)", style = T.title)
+        Text(L(bn(dueNow) + "টি প্রশ্ন এখন রিভিউর জন্য তৈরি", "$dueNow questions are due for review now"), style = T.body.copy(color = Orange, fontWeight = FontWeight.Medium))
+        Text(
+            L(
+                "সঠিক উত্তরে প্রশ্ন ১, ২, ৪, ৮… দিন পর আবার আসে। ভুল হলে ১০ মিনিট পর।",
+                "A correct answer brings a question back after 1, 2, 4, 8… days. A wrong one comes back in 10 minutes."
+            ),
+            style = T.sub
+        )
+    }
+    Spacer(Modifier.height(14.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         StatTile(bn(qs.size), "মোট প্রশ্ন", Modifier.weight(1f))
         StatTile(bn(totalCorrect), "সঠিক উত্তর", Modifier.weight(1f))

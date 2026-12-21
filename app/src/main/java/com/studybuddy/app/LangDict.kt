@@ -212,5 +212,6 @@ internal val EN_DICT: Map<String, String> = mapOf(
     "উত্তর লেখো…" to "Type your answer…",
     "সঠিক উত্তর! 🎉" to "Correct! 🎉",
     "ফোকাস পেজ" to "Focus page",
-    "উইজেট" to "Widget"
+    "উইজেট" to "Widget",
+    "রিভিউ (স্পেসড রিপিটিশন)" to "Review (spaced repetition)"
 )
