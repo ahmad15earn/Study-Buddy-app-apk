@@ -384,11 +384,11 @@ private fun QuestionEditor(
                     ).forEach { (label, tok) ->
                         Pill(label, filled = false) {
                             if (active == 0) {
-                                q += tok
+                                q = q + tok
                             } else if (active == 1) {
-                                a += tok
+                                a = a + tok
                             } else {
-                                hint += tok
+                                hint = hint + tok
                             }
                         }
                     }
